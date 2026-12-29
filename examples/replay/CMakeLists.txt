@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.16)
+project(rv_replay LANGUAGES CXX)
+add_executable(replay replay.cpp)
+target_compile_features(replay PRIVATE cxx_std_17)
+include(CTest)
+if(BUILD_TESTING)
+  find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME cross_check COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/compare.py" "$<TARGET_FILE:replay>")
+endif()
