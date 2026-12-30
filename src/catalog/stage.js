@@ -1,22 +1,24 @@
+import { probe } from "./probe.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { frames } from "./preview.js";
 import { dispose } from "./body.js";
 
-export function studio(canvas, tree, choose) {
+export function studio(canvas, tree, choose, compact = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: true,
   });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(31, 1, 0.001, 100);
   camera.up.set(0, 0, 1);
   camera.position.set(3, -2, 1);
   const controls = new OrbitControls(camera, canvas);
+  controls.enabled = !compact;
   controls.maxPolarAngle = Math.PI * 0.97;
   const robot = new T.Group(),
     rig = new T.Group(),
@@ -81,6 +83,16 @@ export function studio(canvas, tree, choose) {
   );
   pin.renderOrder = 10;
   scene.add(pin);
+  const scope = compact ? null : probe(scene, tree, joints, robot);
+  let readout, onProject;
+  const shells = new Map();
+  const glass = new T.MeshBasicMaterial({
+    color: 0x78c8ff,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
   const Y = new T.Vector3(0, 1, 0);
   const center = new T.Vector3();
   let size = 1,
@@ -91,12 +103,16 @@ export function studio(canvas, tree, choose) {
   const render = () => {
     queued = 0;
     renderer.render(scene, camera);
+    if (onProject && selected >= 0)
+      onProject(pin.position.clone().project(camera));
   };
   const paint = () => {
     if (!queued) queued = requestAnimationFrame(render);
   };
   controls.addEventListener("change", paint);
   function mark() {
+    const measurement = scope?.move(selected, size);
+    readout?.(measurement);
     pin.visible = selected >= 0;
     if (pin.visible)
       pin.position
@@ -219,9 +235,16 @@ export function studio(canvas, tree, choose) {
       ),
       camera,
     );
-    let hit = ray.intersectObject(robot, true)[0]?.object;
+    const intersection = ray.intersectObject(robot, true)[0];
+    let hit = intersection?.object;
     while (hit && hit.userData.link == null) hit = hit.parent;
-    if (hit) choose(hit.userData.link);
+    if (hit && hit.userData.link >= 0) {
+      const link = hit.userData.link;
+      choose(link, {
+        link,
+        local: hit.worldToLocal(intersection.point.clone()),
+      });
+    } else if (!hit) choose(-1);
   };
   return {
     move,
@@ -234,6 +257,31 @@ export function studio(canvas, tree, choose) {
       links.get(name).add(obj);
       paint();
     },
+    trace(poses, solve, selection, show) {
+      readout = show;
+      if (poses && !selection) {
+        selection = scope.automatic(poses);
+      }
+      scope.sample(poses, solve, selection, size);
+      mark();
+      paint();
+    },
+    xray(enabled) {
+      if (enabled) {
+        robot.traverse((o) => {
+          if (!o.isMesh || shells.has(o)) return;
+          shells.set(o, o.material);
+          o.material = glass;
+        });
+      } else {
+        for (const [o, m] of shells) o.material = m;
+        shells.clear();
+      }
+      paint();
+    },
+    project(callback) {
+      onProject = callback;
+    },
     select(i) {
       selected = i;
       mark();
@@ -244,6 +292,8 @@ export function studio(canvas, tree, choose) {
       paint();
     },
     destroy() {
+      this.xray(false);
+      glass.dispose();
       observer.disconnect();
       canvas.onpointerup = canvas.onpointerdown = null;
       controls.dispose();
@@ -251,6 +301,7 @@ export function studio(canvas, tree, choose) {
       dispose(scene);
       key.shadow.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
     },
   };
 }
