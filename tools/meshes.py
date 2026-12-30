@@ -37,10 +37,7 @@ def raw(repo, rev, path):
 
 @lru_cache(maxsize=12)
 def directory(repo, rev):
-    base = CACHE / "trees" / repo.replace("/", "_")
-    existing = local.get(rev, base.parent / (rev + ".json"))
-    if not existing.exists() or json.loads(existing.read_bytes())["sha"] != rev:
-        existing = base.parent / (rev + ".json")
+    existing = local.get(rev, CACHE / "trees" / (rev + ".json"))
     entries = cached(existing, f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1")
     names = defaultdict(list)
     for obj in json.loads(entries)["tree"]:
