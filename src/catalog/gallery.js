@@ -12,8 +12,9 @@ import {
   esc,
 } from "./index.js";
 import trees from "./trees.json";
-import { draw, orbit } from "./preview.js";
-import { sendModel } from "./transfer.js";
+import { draw } from "./preview.js";
+import { localBody } from "./transfer.js";
+import { workcell } from "./workcell.js";
 
 const byId = new Map(models.map((m) => [m.id, m]));
 const initial = {
@@ -196,34 +197,6 @@ function directory(root, I) {
   }
 }
 
-// A minimal skeleton for teaching. Meshes, inertial data and actuator coupling
-// remain in the linked upstream file.
-function skeleton(m, tree) {
-  const attr = (v) => esc(Array.isArray(v) ? v.join(" ") : v);
-  return `<robot name="${attr(m.maker + " " + m.name)}">
-<link name="${attr(tree.root)}"/>
-${tree.joints
-  .map(
-    ([
-      parent,
-      child,
-      name,
-      k,
-      xyz,
-      rpy,
-      axis,
-      lo,
-      hi,
-    ]) => `<link name="${attr(child)}"/>
-<joint name="${attr(name)}" type="${{ F: "fixed", P: "prismatic", R: "revolute", C: "continuous" }[k]}">
- <parent link="${attr(tree.joints[parent]?.[1] ?? tree.root)}"/><child link="${attr(child)}"/>
- <origin xyz="${attr(xyz)}" rpy="${attr(rpy)}"/>
- ${axis ? `<axis xyz="${attr(axis)}"/>` : ""}${lo != null ? `<limit lower="${lo}" upper="${hi}"/>` : ""}
-</joint>`,
-  )
-  .join("\n")}
-</robot>`;
-}
 const tips = {
   URDF: "ROS · 网格资源需从同一版本的包中获取。",
   MJCF: "MuJoCo · 保留 XML 引用和 assets 的相对路径。",
@@ -238,64 +211,24 @@ function source(file) {
   return `<article><div><strong>${fmt}</strong> ${link("https://github.com/" + repo + "/tree/" + sha, esc(repo))} <small>${sha.slice(0, 7)}　★ ${n(stars(repo))}</small></div>
  <p>${link(blob, esc(path))}</p><div><span>${tips[fmt]}</span>${link(raw, "原文件")}</div></article>`;
 }
-function detail(root, m, I) {
-  document.title = m.maker + " " + m.name + " · 机器人图鉴 · RoboVellum";
-  const tree = trees[m.id];
-  const movable =
-    tree?.joints.flatMap((j, i) => (j[3] !== "F" ? [i] : [])) || [];
-  const file = tree ? m.files[tree.file] : m.files[0];
-  const meta = tree
-    ? [
-        [tree.joints.length + 1, "连杆"],
-        [movable.length, "非固定关节"],
-        [tree.meshes, "外观网格引用"],
-        [tree.collisions, "碰撞几何"],
-        [tree.inertials, "惯性定义"],
-        [tree.mimic, "联动定义"],
-      ]
-    : [
-        [m.files.length, "模型文件"],
-        [new Set(m.files.map((f) => f[0])).size, "来源仓库"],
-      ];
-  root.innerHTML = `<a class="rcBack" href="#/robots">${I("ArrowLeft", 17)} 机器人图鉴</a>
- <div class="rcHead"><div><div class="eyeline">${esc(m.maker)}　/　${m.type}</div><h1>${esc(m.name)}</h1></div>
- <div class="rcLinks">${m.url ? link(m.url, "项目页面") : ""}${m.image ? link(urls(m.image).blob, "图片来源") : ""}</div></div>
- <div class="rcDetail">
- <div class="rcStage">
- ${
-   tree
-     ? `<canvas class="rcOrbit" aria-label="旋转查看 URDF 运动链" width="960" height="720"></canvas><div class="rcCaption">运动链示意 · 拖动旋转，滚轮缩放</div>
- <div class="rcControls"><select aria-label="选择关节" ${movable.length ? "" : "disabled"}>${movable.length ? movable.map((i) => `<option value="${i}">${esc(tree.joints[i][2])}</option>`).join("") : "<option>全部固定</option>"}</select>
- <button aria-label="复位" title="复位">${I("RotateCcw", 17)}</button><input aria-label="关节位移" type="range" step="any" ${movable.length ? "" : "disabled"}><output></output></div>`
-     : visual(m, I)
- }
- </div>
- <div class="rcInfo">
- ${tree && m.image ? visual(m, I) : ""}
- <h2>${tree ? "URDF 结构" : "模型资源"}</h2>
- <div class="rcStats">${meta.map(([v, k]) => `<div><b>${v}</b>${k}</div>`).join("")}</div>
- <p>${link(urls(file).blob, esc(file[1].split("/").pop()))}</p>
- ${tree ? `<button class="rcLink" data-work>${I("Box", 17)} 在三维工作台打开运动链 ${I("ArrowRight", 16)}</button><p>选择基座和末端导入单条链，最多 24 个关节。忽略网格与联动。缺失或超大限位采用示意范围。</p>` : `<p>此条目未生成可交互的关节树。请从下方选择源文件，并使用对应仿真器查看。</p>`}
- </div></div>
- <div class="rcSources"><h2>模型文件 · ${m.files.length}</h2><p>固定到来源提交版本。Stars 为 ${date} 仓库快照。使用或分发模型前，请核对原项目与各资源的许可。</p>${m.files.map(source).join("")}</div>`;
-  previews(root);
-  if (tree) {
-    const $ = (s) => root.querySelector(s);
-    orbit(
-      $(".rcOrbit"),
-      tree,
-      $(".rcControls select"),
-      $(".rcControls input"),
-      $(".rcControls output"),
-      $(".rcControls button"),
-    );
-    $("[data-work]").onclick = () => sendModel(skeleton(m, tree));
-  }
-}
-export function mount(root, id, I) {
+export function mount(root, id, I, brand, repoLink) {
   if (!id) return directory(root, I);
-  const m = byId.get(id);
-  if (m) return detail(root, m, I);
-  root.innerHTML =
-    '<a class="rcBack" href="#/robots">找不到此模型，返回机器人图鉴</a>';
+  const local = id === "local" ? localBody() : null;
+  const m = local
+    ? { name: local.name, maker: "本地 URDF", files: [] }
+    : byId.get(id);
+  if (!m) {
+    root.innerHTML = `<a class="rcBack" href="#/robots">返回机器人图鉴</a><p>${id === "local" ? '本地文件未保留。<a href="#/bench">重新导入</a>' : "未找到该模型"}</p>`;
+    return;
+  }
+  document.title = m.maker + " " + m.name + " · 机器人图鉴 · RoboVellum";
+  const resources = `<div class="rcSources"><div class="rcLinks">${m.url ? link(m.url, "项目页面") : ""}${m.image ? link(urls(m.image).blob, "图片来源") : ""}${id === "unitreeg1" ? link("./assets/unitree-license.txt", "Unitree BSD 许可") : ""}</div>
+ <p>原始文件 · ${m.files.length}　来源版本已固定。Stars 为 ${date} 仓库快照，使用或分发前请核对资源许可。</p>${m.files.map(source).join("")}</div>`;
+  if (local || m.formats.includes("URDF"))
+    return workcell(root, m, trees[id], I, brand, repoLink, resources, local);
+  root.innerHTML = `<a class="rcBack" href="#/robots">${I("ArrowLeft", 17)} 机器人图鉴</a>
+ <div class="rcHead"><div><div class="eyeline">${esc(m.maker)}　/　${m.type}</div><h1>${esc(m.name)}</h1></div></div>
+ <div class="rcDetail"><div class="rcStage">${visual(m, I)}</div><div class="rcInfo"><h2>${m.formats.join(" · ")}</h2>
+ <p>当前条目没有已展开的 URDF。请通过下方文件在相应工具中查看模型。</p></div></div>${resources}`;
+  previews(root);
 }

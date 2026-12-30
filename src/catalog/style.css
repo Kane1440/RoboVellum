@@ -282,82 +282,11 @@
   height: 100%;
   min-height: 290px;
 }
-.rcOrbit {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4/3;
-  object-fit: contain;
-  max-height: 520px;
-  cursor: grab;
-  touch-action: none;
-}
-.rcOrbit:active {
-  cursor: grabbing;
-}
-.rcCaption {
-  font-size: 12px;
-  text-align: center;
-  color: var(--sub);
-  padding: 6px 0 16px;
-}
-.rcControls {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-  padding: 16px 22px;
-}
-.rcControls input {
-  accent-color: var(--o);
-  width: 100%;
-}
-.rcControls button {
-  justify-self: end;
-}
-.rcControls output {
-  font: 14px var(--mono);
-  color: var(--aqua);
-}
 .rcInfo {
   padding: 23px;
 }
-.rcInfo .rcVisual {
-  height: 170px;
-  margin: -23px -23px 19px;
-}
-.rcStats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
-  margin: 18px 0;
-}
-.rcStats div {
-  font-size: 12px;
-  color: var(--sub);
-}
-.rcStats b {
-  display: block;
-  color: var(--aqua);
-  font: 23px var(--mono);
-  margin-bottom: 4px;
-}
 .rcInfo p {
   font-size: 12px;
-}
-.rcInfo .rcLink {
-  background: #ff793e;
-  border-color: transparent;
-  color: #101822;
-  justify-content: center;
-  margin-top: 18px;
-  width: 100%;
-  font-weight: 700;
-}
-.rcInfo .rcLink:hover {
-  background: #ff925e;
 }
 .rcSources {
   margin: 35px 0;
@@ -461,9 +390,6 @@
   }
   .rcBar {
     font-size: 11px;
-  }
-  .rcControls {
-    padding: 12px;
   }
   .rcSources article > div {
     gap: 7px;

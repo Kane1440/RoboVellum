@@ -43,7 +43,8 @@ const stylesheet =
   (await readFile("src/style.css", "utf8")) +
   "\n" +
   (await readFile("src/arm/style.css", "utf8")) + "\n" +
-  (await readFile("src/catalog/style.css", "utf8"));
+  (await readFile("src/catalog/style.css", "utf8")) + "\n" +
+  (await readFile("src/catalog/workcell.css", "utf8"));
 await writeFile(dir + "site.css", stylesheet);
 
 // Pages caches static assets. Change their URLs only when the bundles change.
@@ -99,6 +100,7 @@ if (process.argv.includes("--offline")) {
     woff2: "font/woff2",
     zip: "application/zip",
     txt: "text/plain",
+    bin: "application/octet-stream",
     svg: "image/svg+xml",
     webp: "image/webp",
   };
@@ -146,6 +148,8 @@ if (process.argv.includes("--offline")) {
     "rv-replay.zip",
     "notices.txt",
     "catalog-credits.txt",
+    "g1-v1.bin",
+    "unitree-license.txt",
     "Noto-OFL.txt",
   ])
     source = source.replaceAll("./assets/" + file, await data(file));

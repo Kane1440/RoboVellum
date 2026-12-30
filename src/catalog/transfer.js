@@ -1,10 +1,9 @@
-let pending;
-export function sendModel(xml) {
-  pending = xml;
-  location.hash = "/bench";
+// File handles stay in this tab and never enter persistent storage.
+let current;
+export function openLocal(xml, files, name) {
+  current = { xml, files, name };
+  location.hash = "/robots/local";
 }
-export function takeModel() {
-  const xml = pending;
-  pending = null;
-  return xml;
+export function localBody() {
+  return current;
 }

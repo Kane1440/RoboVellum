@@ -1,0 +1,348 @@
+import { esc } from "./index.js";
+import { readBody, populate } from "./body.js";
+import { studio } from "./stage.js";
+import { rigging, interpolate, group } from "./motion.js";
+import { draw } from "./preview.js";
+
+export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
+  const variants = m.files.flatMap((f, i) => (f[2] === "URDF" ? [i] : []));
+  const $ = (s) => root.querySelector(s);
+  const button = (action, label, icon = "", cls = "") =>
+    `<button data-do="${action}" class="${cls}">${icon ? I(icon, 15) : ""}${label}</button>`;
+  const icon = (action, label, glyph) =>
+    `<button data-do="${action}" title="${label}" aria-label="${label}">${I(glyph, 16)}</button>`;
+  root.className = "poseLab";
+  document.body.classList.add("operating");
+  root.innerHTML = `<div class="poseHead">${brand}${repoLink}<a class="rcBack" href="#/robots">${I("ArrowLeft", 16)}机器人图鉴</a>
+ <span class="poseTrail">/</span><b>${esc(m.maker)}　${esc(m.name)}</b>
+ ${local ? '<a class="poseFiles" href="#/bench">返回导入</a>' : button("files", "模型文件", "Boxes", "poseFiles")}</div>
+ <div class="poseStage">
+ <div class="poseTools"><div class="poseId"><strong>${esc(m.name)}</strong><small></small></div>
+ <div class="poseView">${["等轴", "正视", "侧视", "俯视"].map((v, i) => button("view" + i, v, "", i === 0 ? "on" : "")).join("")}</div></div>
+ <div class="poseViewport"><canvas class="poseCanvas" aria-label="${esc(m.name)} 整机三维视图"></canvas><div class="poseProgress" role="status">读取 URDF…</div></div>
+ <div class="poseDock"><div class="poseActions"></div><div class="poseFrames"></div></div></div>
+ <aside class="posePanel"><div class="poseModel"></div><div class="poseAxes"></div></aside>
+ <dialog class="poseDialog"><div class="poseDialogTop"><b>${esc(m.name)} · 模型资源</b>${icon("close", "关闭", "X")}</div>${resources}</dialog>`;
+  if (variants.length) {
+    $(".poseModel").innerHTML =
+      `<label>URDF 配置<select aria-label="URDF 配置">${variants.map((i) => `<option value="${i}" title="${esc(m.files[i][1])}">${i + 1} · ${esc(m.files[i][1].split("/").pop())}</option>`).join("")}</select></label>`;
+    $(".poseModel select").value = tree?.file ?? variants[0];
+    $(".poseModel select").onchange = (e) => start(Number(e.target.value));
+  }
+  const dialog = $("dialog");
+  if (!local) $('[data-do="files"]').onclick = () => dialog.showModal();
+  $('[data-do="close"]').onclick = () => dialog.close();
+  let dispose = () => {};
+  async function start(index) {
+    dispose();
+    const ctrl = new AbortController(),
+      { signal } = ctrl;
+    let scene,
+      animation = 0;
+    dispose = () => {
+      ctrl.abort();
+      cancelAnimationFrame(animation);
+      scene?.destroy();
+    };
+    const viewport = $(".poseViewport");
+    delete viewport.dataset.loaded;
+    delete viewport.dataset.total;
+    $(".poseView .on")?.classList.remove("on");
+    $(".poseView button").classList.add("on");
+    let canvas = $(".poseCanvas").cloneNode(false);
+    $(".poseCanvas").replaceWith(canvas);
+    const progress = $(".poseProgress");
+    progress.textContent = "读取 URDF…";
+    progress.className = "poseProgress";
+    progress.title = "";
+    $(".poseAxes").innerHTML =
+      $(".poseDock").innerHTML =
+      $(".poseId small").textContent =
+        "";
+    $(".poseStage").classList.remove("isReady");
+    let body,
+      warning = "";
+    try {
+      body = await readBody(m, index, signal, local);
+    } catch (err) {
+      if (signal.aborted) return;
+      if (tree && index === tree.file) {
+        body = { ...tree, visuals: [] };
+        warning = "原文件不可用 · 仅显示关节树";
+      } else {
+        progress.textContent = "无法读取模型 · " + err.message;
+        $(".poseAxes").textContent = "请检查文件或尝试其他配置。";
+        return;
+      }
+    }
+    if (signal.aborted) return;
+    const { axes, limits, solve, zero, rest, motions } = rigging(body, m.id);
+    let q = rest.slice(),
+      selected = -1,
+      controls = new Map();
+    const byGroup = new Map();
+    for (const i of axes) {
+      const label = group(body.joints[i][2]);
+      if (!byGroup.has(label)) byGroup.set(label, []);
+      byGroup.get(label).push(i);
+    }
+    const key = "rv-poses-v1-" + m.id + "-" + index + "-" + q.length;
+    let saved = [];
+    if (!local)
+      try {
+        const stored = JSON.parse(localStorage.getItem(key));
+        if (
+          Array.isArray(stored) &&
+          stored.every(
+            (p) =>
+              Array.isArray(p) &&
+              p.length === q.length &&
+              p.every(Number.isFinite),
+          )
+        )
+          saved = stored.slice(0, 24).map(solve);
+      } catch {}
+    $(".poseId small").textContent =
+      `${body.joints.length + 1} 连杆　/　${axes.length} 可调关节${body.mimics?.length ? "　/　" + body.mimics.length + " 联动" : ""}`;
+    $(".poseAxes").innerHTML =
+      `<div class="poseHeading"><strong>关节调姿</strong>${button("reset", "复位", "RotateCcw")}</div>
+  <div class="poseSearch">${I("Search", 15)}<input type="search" aria-label="查找关节" placeholder="查找关节或点击模型部件"></div>
+  <div class="poseScroll">${
+    Array.from(
+      byGroup,
+      ([
+        name,
+        ids,
+      ]) => `<details open><summary>${byGroup.size === 1 ? "全部关节" : name} <span>${ids.length}</span></summary>
+  ${ids
+    .map((i) => {
+      const j = body.joints[i],
+        scale = j[3] === "P" ? 1000 : 180 / Math.PI;
+      const [lo, hi] = limits[i].map((v) => v * scale);
+      return `<div class="poseJoint" data-joint="${i}"><div><b title="${esc(j[2])}">${esc(j[2].replace(/_joint$/i, ""))}</b><input aria-label="${esc(j[2])} 数值" type="number" step="any" min="${lo}" max="${hi}"><small>${j[3] === "P" ? "mm" : "°"}</small></div>
+   <div><span>${+lo.toFixed(1)}</span><input type="range" aria-label="${esc(j[2])}" min="${lo}" max="${hi}" step="any"><span>${+hi.toFixed(1)}</span></div></div>`;
+    })
+    .join("")}</details>`,
+    ).join("") || "<p>当前配置仅有固定关节。</p>"
+  }
+  ${body.locked?.length ? "<p>浮动或平面关节保持初始变换。</p>" : ""}</div>`;
+    $(".poseDock").innerHTML = `<div class="poseActions">
+  ${Object.keys(motions)
+    .map((label, i) => button("demo" + i, label, "Play"))
+    .join("")}
+  ${button("zero", "零位")}<span></span>${button("rig", "关节树", "Waypoints")}${button("grid", "网格", "Grid2X2", "on")}</div><div class="poseFrames"></div>`;
+    function on(k, f) {
+      const el = $('[data-do="' + k + '"]');
+      if (el) el.onclick = () => f(el);
+    }
+    function focus(i, scroll) {
+      while (i >= 0 && !controls.has(i)) i = body.joints[i][0];
+      controls.get(selected)?.row.classList.remove("selected");
+      selected = i;
+      scene?.select(i);
+      const row = controls.get(i)?.row;
+      if (!row) return;
+      row.classList.add("selected");
+      if (scroll) {
+        $(".poseSearch input").value = "";
+        filter();
+        row.closest("details").open = true;
+        row.scrollIntoView({ block: "nearest" });
+      }
+    }
+    function filter() {
+      const query = $(".poseSearch input").value.toLowerCase().trim();
+      for (const [i, { row }] of controls)
+        row.hidden = !(body.joints[i][2] + " " + group(body.joints[i][2]))
+          .toLowerCase()
+          .includes(query);
+      for (const el of root.querySelectorAll(".poseScroll details")) {
+        el.hidden = !el.querySelector(".poseJoint:not([hidden])");
+        if (query && !el.hidden) el.open = true;
+      }
+    }
+    $(".poseSearch input").oninput = filter;
+    let paused = null;
+    function stop() {
+      paused = null;
+      cancelAnimationFrame(animation);
+      animation = 0;
+      for (const el of root.querySelectorAll(
+        ".poseDock .playing,.poseDock .paused",
+      )) {
+        el.classList.remove("playing", "paused");
+        el.innerHTML = el.dataset.label;
+      }
+    }
+    function update(next) {
+      q = solve(next);
+      for (const [i, { slider, number, scale }] of controls) {
+        slider.value = q[i] * scale;
+        number.value = +(q[i] * scale).toFixed(2);
+      }
+      if (scene) scene.move(q);
+      else draw(canvas, body, { values: q, joint: selected });
+    }
+    for (const row of root.querySelectorAll(".poseJoint")) {
+      const i = Number(row.dataset.joint),
+        [number, slider] = row.querySelectorAll("input"),
+        scale = body.joints[i][3] === "P" ? 1000 : 180 / Math.PI;
+      controls.set(i, { row, slider, number, scale });
+      row.onpointerdown = () => {
+        stop();
+        focus(i, false);
+      };
+      function set(input) {
+        stop();
+        focus(i, false);
+        if (Number.isFinite(input.valueAsNumber))
+          q[i] = input.valueAsNumber / scale;
+        update(q);
+      }
+      slider.oninput = () => set(slider);
+      number.onchange = () => set(number);
+      number.onkeydown = (e) => {
+        if (e.key === "Enter") number.blur();
+      };
+    }
+    function play(sequence, el) {
+      if (el.classList.contains("playing")) {
+        cancelAnimationFrame(animation);
+        el.innerHTML = I("Play", 15) + "继续";
+        el.classList.replace("playing", "paused");
+        return;
+      }
+      const resume = paused?.button === el ? paused : null;
+      stop();
+      // Blend into the first pose only if it differs from the current one.
+      const poses =
+        resume?.poses ||
+        (q.every((v, i) => v === sequence[0][i]) ? sequence : [q, ...sequence]);
+      paused = { button: el, poses, phase: resume?.phase || 0 };
+      const start = performance.now() - paused.phase * 850;
+      el.dataset.label = el.innerHTML;
+      el.innerHTML = I("Pause", 15) + "暂停";
+      el.classList.add("playing");
+      focus(-1);
+      function tick(now) {
+        const phase = Math.max(0, now - start) / 850;
+        paused.phase = phase;
+        update(interpolate(poses, phase));
+        if (phase >= poses.length - 1) stop();
+        else animation = requestAnimationFrame(tick);
+      }
+      animation = requestAnimationFrame(tick);
+    }
+    function timeline() {
+      $(".poseFrames").innerHTML =
+        `${button("save", "记录姿势", "Plus", "accent")}<div class="poseSteps">${saved.map((_, i) => button("step" + i, String(i + 1).padStart(2, "0"))).join("") || "<small>记录两个姿势，编排动作</small>"}</div>${icon("undo", "删除末帧", "Undo2")}${button("play", "播放", "Play")}`;
+      $('[data-do="save"]').disabled = saved.length >= 24 || !axes.length;
+      $('[data-do="undo"]').disabled = !saved.length;
+      $('[data-do="play"]').disabled = saved.length < 2;
+      const persist = () => {
+        timeline();
+        $(".poseSteps").scrollLeft = 1e5;
+        if (!local)
+          try {
+            localStorage.setItem(key, JSON.stringify(saved));
+          } catch {}
+      };
+      on("save", () => {
+        stop();
+        saved.push(q.slice());
+        persist();
+      });
+      on("undo", () => {
+        stop();
+        saved.pop();
+        persist();
+      });
+      on("play", (el) => play(saved, el));
+      saved.forEach((p, i) =>
+        on("step" + i, () => {
+          stop();
+          update(p);
+        }),
+      );
+    }
+    timeline();
+    Object.values(motions).forEach((sequence, i) =>
+      on("demo" + i, (el) => play(sequence, el)),
+    );
+    on("reset", () => {
+      stop();
+      focus(-1);
+      update(rest);
+    });
+    on("zero", () => {
+      stop();
+      focus(-1);
+      update(zero);
+    });
+    ["iso", "front", "side", "top"].forEach((mode, i) =>
+      on("view" + i, (btn) => {
+        scene?.view(mode);
+        $(".poseView .on")?.classList.remove("on");
+        btn.classList.add("on");
+      }),
+    );
+    on("grid", (el) => scene?.toggle("floor", el.classList.toggle("on")));
+    on("rig", (el) => scene?.toggle("rig", el.classList.toggle("on")));
+    try {
+      scene = studio(canvas, body, (i) => focus(i, true));
+    } catch (err) {
+      const fallback = canvas.cloneNode();
+      canvas.replaceWith(fallback);
+      canvas = fallback;
+      canvas.width = 960;
+      canvas.height = 760;
+      progress.textContent = "WebGL 不可用 · 仅显示关节树";
+      update(q);
+      return;
+    }
+    update(rest);
+    scene.fit();
+    update(rest);
+    const total = body.visuals.length;
+    let count = 0,
+      missing = [];
+    if (total)
+      await populate(
+        body,
+        m,
+        index,
+        local,
+        signal,
+        scene.add,
+        (loaded, errors) => {
+          count = loaded;
+          missing = errors;
+          progress.textContent = `正在装配外观　${loaded} / ${total}`;
+        },
+      );
+    if (signal.aborted) return;
+    const rigVisible = !count || !!missing.length;
+    $('[data-do="rig"]').disabled = !count;
+    scene.toggle("rig", rigVisible);
+    $('[data-do="rig"]').classList.toggle("on", rigVisible);
+    scene.fit(count > 0);
+    update(q);
+    viewport.dataset.loaded = count;
+    viewport.dataset.total = total;
+    progress.textContent =
+      warning ||
+      (!count
+        ? "外观资源不可用 · 仅显示关节树"
+        : missing.length
+          ? `外观缺失 ${missing.length} / ${total} · 已叠加关节树`
+          : `外观 ${count} / ${total}`);
+    progress.title = missing.join("\n");
+    progress.classList.toggle("good", !rigVisible);
+    $(".poseStage").classList.add("isReady");
+  }
+  start(tree?.file ?? variants[0]);
+  return () => {
+    dispose();
+    dialog.close();
+  };
+}

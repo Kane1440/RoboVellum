@@ -323,7 +323,7 @@ function about() {
       "关于 RoboVellum",
       "面向机器人工程师的中文百科，围绕一个个可以动手的工程问题展开。",
     ) +
-    `<article class="paper"><h2>如何使用</h2><p>从技术栈选择方向，在机器人图鉴里搜索型号和预览关节树，或在「更多目录」里选择「项目实战」。上方模型标出应用位置，下方实验独立计算。每篇都有简化模型、参数扫描、算例和延伸阅读。收藏和学习进度只保存在本浏览器中，清除站点数据会重置记录。</p><h2>访问统计</h2><p>在线版使用 Umami 统计页面浏览、来源网站和 GitHub Star 按钮点击。侧栏的累计浏览量由 CounterAPI 单独计数，浏览器向它发送请求时不附带页面路径和来源。统计服务可见网络请求的 IP 地址。本站不上传搜索词、收藏或完成进度。浏览器启用「不跟踪」或全局隐私控制时不加载统计脚本。离线版不发送统计数据。在线图鉴从 GitHub 加载缩略图，GitHub 可见相应资源请求和 IP 地址。</p><h2>适用范围</h2><p>图鉴根据上游模型文件展示运动学结构，模型与缩略图的权利归各自作者。平台实验使用简化教学模型。剖面独立展示各机构的典型构造，不对应特定厂商的装配图。齿形、尺寸与运行速度经过简化。动画采用演示时间，实验中的理想条件和数值不能替代实际测试、设备手册与安全验证。知识图谱展示领域归属，学习路线提供推荐顺序。</p><h2>参考与延伸</h2><p>以下是进一步学习的公开教材与文档。本站示例、图形和模拟由项目独立实现。</p>
+    `<article class="paper"><h2>如何使用</h2><p>从技术栈选择方向，在机器人图鉴里搜索型号和调节整机姿势，或在「更多目录」里选择「项目实战」。上方模型标出应用位置，下方实验独立计算。每篇都有简化模型、参数扫描、算例和延伸阅读。收藏和学习进度只保存在本浏览器中，清除站点数据会重置记录。</p><h2>访问统计</h2><p>在线版使用 Umami 统计页面浏览、来源网站和 GitHub Star 按钮点击。侧栏的累计浏览量由 CounterAPI 单独计数，浏览器向它发送请求时不附带页面路径和来源。统计服务可见网络请求的 IP 地址。本站不上传搜索词、收藏或完成进度。浏览器启用「不跟踪」或全局隐私控制时不加载统计脚本。离线版不发送统计数据。在线图鉴从 GitHub 加载缩略图、机器人描述和外观网格，GitHub 可见相应资源请求和 IP 地址。</p><h2>适用范围</h2><p>图鉴根据上游模型文件展示运动学结构，模型与缩略图的权利归各自作者。平台实验使用简化教学模型。剖面独立展示各机构的典型构造，不对应特定厂商的装配图。齿形、尺寸与运行速度经过简化。动画采用演示时间，实验中的理想条件和数值不能替代实际测试、设备手册与安全验证。知识图谱展示领域归属，学习路线提供推荐顺序。</p><h2>参考与延伸</h2><p>以下是进一步学习的公开教材与文档。本站示例、图形和模拟由项目独立实现。</p>
  <a class="ref" href="https://mechanics.ju.se/MachineElements/planetary-gears.html" target="_blank" rel="noopener">Jönköping University · 行星齿轮传动 ${I("ArrowUpRight", 16)}</a>
  <a class="ref" href="https://www.mdpi.com/1996-1073/15/7/2396" target="_blank" rel="noopener">Energies · 滚动轴承保持架运动 ${I("ArrowUpRight", 16)}</a>
  ${Object.values(sources)
@@ -542,14 +542,14 @@ function resetSwitch() {
   );
 }
 function mountCatalog(id) {
-  let active = true;
+  let active = true, cleanup;
   import("./catalog/gallery.js").then(({ mount }) => {
-    if (active) mount(root, id, I);
+    if (active) cleanup = mount(root, id, I, brand, repoLink);
   }).catch((err) => {
     console.warn(err);
     if (active) root.textContent = "图鉴加载失败，请刷新重试。";
   });
-  return () => { active = false; };
+  return () => { active = false; cleanup?.(); };
 }
 
 function mountArm() {

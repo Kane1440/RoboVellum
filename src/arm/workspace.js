@@ -1,4 +1,4 @@
-import { takeModel } from "../catalog/transfer.js";
+import { openLocal } from "../catalog/transfer.js";
 import {
   demoPath,
   jointPath,
@@ -70,7 +70,7 @@ export function layout(I, brand, repoLink) {
  <canvas class="armCanvas" aria-label="机械臂三维场景；拖动旋转，滚轮缩放，右键平移"></canvas>
  <div class="armLabels"></div>
  <svg class="armGizmo" aria-label="拖动末端位姿" style="display:none"></svg>
- <div class="armChooser"><select aria-label="选择机械臂预设"></select><span class="armInfo"></span></div>
+ <div class="armChooser"><select aria-label="选择机械臂预设"></select><span class="armInfo"></span><a class="armFull" hidden>当前为单链 · 查看整机 ↗</a></div>
  <div class="armViews">${[
    ["iso", "等轴"],
    ["front", "正视"],
@@ -299,6 +299,19 @@ export function mount(root, I) {
           (pairs.some((p) => p[1] === model.name) ? " · 已保存" : ""),
       ]);
     chooser.innerHTML = options(pairs, model.origin || "user");
+    const full = $(".armFull");
+    full.hidden = true;
+    if (!model.origin && model.name) {
+      const name = model.name;
+      import("../catalog/index.js").then(({models}) => {
+        if (!alive || model.name !== name) return;
+        const entry = models.find(m => m.maker + " " + m.name === name && m.formats.includes("URDF"));
+        if (entry) {
+          full.href = "#/robots/" + entry.id;
+          full.hidden = false;
+        }
+      }).catch(() => {});
+    }
     const dof = model.rows.filter((j) => j.kind !== "F").length;
     $(".armInfo").textContent = dof + " DOF  /  " + model.rows.length + " 关节";
     ikTarget = null;
@@ -843,9 +856,9 @@ export function mount(root, I) {
   function importDialog() {
     files = [];
     open(
-      "导入运动链",
-      `<p>读取本地文件，或直接粘贴数据。导入替换当前模型，可撤销。</p>
-   <label class="armFile">${I("FileUp", 17)} 选择模型和关联网格<input type="file" multiple accept=".xml,.urdf,.csv,.json,.txt,.stl,.obj"></label>
+      "导入模型",
+      `<p>读取本地文件或粘贴数据。URDF 可以整机调姿，也可以提取单条运动链。</p>
+   <label class="armFile">${I("FileUp", 17)} 选择模型和关联网格<input type="file" multiple accept=".xml,.urdf,.csv,.json,.txt,.stl,.obj,.dae,.glb"></label>
    <p class="armFiles">URDF / CSV / TXT / JSON · 文件留在本机</p>
    <select aria-label="数据格式" data-format>${options(
      [
@@ -859,13 +872,20 @@ export function mount(root, I) {
    )}</select>
    <div class="armFormat"></div>
    <textarea aria-label="模型数据" spellcheck="false" placeholder="粘贴参数，或点击下方载入示例"></textarea>
-   <div class="armTip"></div><div class="armLine">${btn("example", "载入示例")}${btn("load", "导入并预览", I("Check", 15), "orange")}</div>`,
+   <div class="armTip"></div><div class="armLine">${btn("example", "载入示例")}${btn("whole", "整机调姿", I("Box", 15), "orange")}${btn("load", "导入并预览", I("Check", 15), "orange")}</div>`,
     );
     formatUI();
   }
   function formatUI() {
     const k = $("[data-format]").value,
       dh = k === "dh" || k === "mdh";
+    const full = k === "xml";
+    $('[data-act="whole"]').hidden = !full;
+    $('[data-act="load"]').classList.toggle("orange", !full);
+    const submit = $('[data-act="load"]');
+    submit.title = full ? "单链分析" : "导入并预览";
+    submit.setAttribute("aria-label", submit.title);
+    submit.querySelector("span").textContent = submit.title;
     $(".armFormat").innerHTML =
       (dh
         ? `<p>每行一个关节，逗号、空格或制表符分隔。可追加 type、min、max、q；类型为 R / P / F。带表头时优先按列名识别。θ 和 d 为固定偏置。</p>`
@@ -874,7 +894,7 @@ export function mount(root, I) {
         ? "<p>按行输入相邻坐标系之间的齐次变换，每四行一组。仅凭矩阵无法判断关节类型，初始设为固定，可在装配中修改。</p>"
         : "") +
       (k === "xml"
-        ? "<p>URDF 使用米、弧度。可选基座到任意连杆。支持基本几何体，同时选择引用的同名 STL / OBJ 即可加载网格。无网格时显示参数化运动链。</p>"
+        ? "<p>整机调姿保留所有分支，请同时选择 URDF 与引用的 STL / OBJ / DAE / GLB。单链分析仅截取基座到末端路径，用于逆解与工作空间。</p>"
         : "") +
       (k === "json" ? "<p>导入先前保存的运动链、工具偏移和姿态。</p>" : "") +
       (dh || k === "matrix"
@@ -1137,7 +1157,7 @@ export function mount(root, I) {
       else if ("format" in ds) formatUI();
       else if (el.type === "file") {
         files = [...el.files];
-        const file = files.find((f) =>
+        const file = files.find((f) => /\.urdf$/i.test(f.name)) || files.find((f) =>
           /\.(urdf|xml|csv|json|txt)$/i.test(f.name),
         );
         if (!file || file.size > 4e6)
@@ -1255,6 +1275,16 @@ export function mount(root, I) {
       }
       if (action === "matrix") switchTab("ik");
       if (action === "import") importDialog();
+      if (action === "whole") {
+        const xml = $(".armDialog textarea").value.trim();
+        if (!xml) throw Error("请先选择或粘贴 URDF。");
+        const {parseBody} = await import("../catalog/body.js");
+        const body = parseBody(xml);
+        if (alive && dlg.open) {
+          dlg.close();
+          openLocal(xml, [...files], body.name || "URDF");
+        }
+      }
       if (action === "export") exportsUI();
       if (action === "close") dlg.close();
       if (action === "example") {
@@ -1307,14 +1337,6 @@ export function mount(root, I) {
   });
   rebuild();
   updateHistory();
-  const catalogXML = takeModel();
-  if (catalogXML) {
-    importDialog();
-    $("[data-format]").value = "xml";
-    $(".armDialog textarea").value = catalogXML;
-    $(".armFiles").textContent = "机器人图鉴 · 简化运动链，不含网格与联动";
-    formatUI();
-  }
   sceneModule
     .then(({ mountScene }) => {
       if (!alive) return;
