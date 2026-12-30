@@ -6606,6 +6606,7 @@ body:not(.operating) #main.stack {
   border-color: #ff824e;
   color: #ffb596;
 }
+.armFull { display:inline-block; font-size:13px; color:#7de3d4; background:#12222ff0; border:1px solid #2e615e; padding:7px 10px; border-radius:6px; }
 
 .catalog {
   padding-top: 44px;
@@ -6891,82 +6892,11 @@ body:not(.operating) #main.stack {
   height: 100%;
   min-height: 290px;
 }
-.rcOrbit {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4/3;
-  object-fit: contain;
-  max-height: 520px;
-  cursor: grab;
-  touch-action: none;
-}
-.rcOrbit:active {
-  cursor: grabbing;
-}
-.rcCaption {
-  font-size: 12px;
-  text-align: center;
-  color: var(--sub);
-  padding: 6px 0 16px;
-}
-.rcControls {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-  padding: 16px 22px;
-}
-.rcControls input {
-  accent-color: var(--o);
-  width: 100%;
-}
-.rcControls button {
-  justify-self: end;
-}
-.rcControls output {
-  font: 14px var(--mono);
-  color: var(--aqua);
-}
 .rcInfo {
   padding: 23px;
 }
-.rcInfo .rcVisual {
-  height: 170px;
-  margin: -23px -23px 19px;
-}
-.rcStats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
-  margin: 18px 0;
-}
-.rcStats div {
-  font-size: 12px;
-  color: var(--sub);
-}
-.rcStats b {
-  display: block;
-  color: var(--aqua);
-  font: 23px var(--mono);
-  margin-bottom: 4px;
-}
 .rcInfo p {
   font-size: 12px;
-}
-.rcInfo .rcLink {
-  background: #ff793e;
-  border-color: transparent;
-  color: #101822;
-  justify-content: center;
-  margin-top: 18px;
-  width: 100%;
-  font-weight: 700;
-}
-.rcInfo .rcLink:hover {
-  background: #ff925e;
 }
 .rcSources {
   margin: 35px 0;
@@ -7071,10 +7001,568 @@ body:not(.operating) #main.stack {
   .rcBar {
     font-size: 11px;
   }
-  .rcControls {
-    padding: 12px;
-  }
   .rcSources article > div {
     gap: 7px;
+  }
+}
+
+.poseLab {
+  --line: #293746;
+  --muted: #97acc1;
+  --warm: #ff874f;
+  --mint: #66dfcd;
+  color-scheme: dark;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(328px, 26vw, 414px);
+  grid-template-rows: 62px minmax(0, 1fr);
+  background: #0b131e;
+  color: #eaf1fb;
+  font-size: 14px;
+}
+.poseLab [hidden] {
+  display: none !important;
+}
+.poseLab :is(button, select),
+.poseLab a.poseFiles {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: 34px;
+  border-radius: 7px;
+  border: 1px solid #344458;
+  background: #162230;
+  color: #c7d6e7;
+  font:
+    600 13px Manrope,
+    cn,
+    sans-serif;
+  padding: 0 11px;
+  cursor: pointer;
+  gap: 6px;
+}
+.poseLab :is(button, select):hover {
+  border-color: #859bad;
+  color: white;
+}
+.poseLab button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.poseLab button.on,
+.poseLab button.playing {
+  color: var(--warm);
+  border-color: #a45d3c;
+  background: #30221f;
+}
+.poseLab button.accent {
+  background: var(--warm);
+  color: #1a1410;
+  border-color: transparent;
+}
+.poseHead,
+.poseTools,
+.poseView,
+.poseActions,
+.poseFrames,
+.poseHeading,
+.poseSearch,
+.poseJoint > div,
+.poseDialogTop,
+.poseSteps {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.poseHead {
+  grid-column: 1/-1;
+  background: #111b27;
+  border-bottom: 1px solid var(--line);
+  padding: 0 20px;
+  gap: 15px;
+}
+.poseHead .brand {
+  font-size: 20px;
+}
+.poseHead .brand img {
+  width: 26px;
+  height: 26px;
+}
+.poseHead .repoLink {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 9px;
+  width: auto;
+  flex-shrink: 0;
+}
+.poseHead .rcBack {
+  margin: 0 0 0 8px;
+  border-left: 1px solid #3c4a59;
+  padding-left: 22px;
+  white-space: nowrap;
+  color: #b4c4d7;
+}
+.poseHead .rcBack:hover {
+  color: var(--mint);
+}
+.poseTrail {
+  color: #697e95;
+}
+.poseHead b,
+.poseJoint b,
+.poseId strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poseFiles {
+  margin-left: auto;
+}
+.poseStage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  position: relative;
+  min-width: 0;
+  background: radial-gradient(
+    ellipse at 52% 46%,
+    #223348,
+    #101c2a 54%,
+    #0a111b 90%
+  );
+  overflow: hidden;
+}
+.poseTools {
+  padding: 20px 25px 0;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.poseId {
+  min-width: 0;
+}
+.poseId strong {
+  display: block;
+  letter-spacing: -0.03em;
+  font-size: 25px;
+}
+.poseId small {
+  font: 12px var(--mono);
+  color: #a3b9d0;
+  display: block;
+  margin-top: 6px;
+}
+.poseView {
+  pointer-events: auto;
+  gap: 2px;
+  border-radius: 9px;
+  background: #101a26;
+  padding: 4px;
+  border: 1px solid var(--line);
+}
+.poseView button {
+  background: none;
+  border: 1px solid transparent;
+  color: #a1b4cb;
+  font-size: 12px;
+  padding: 0 10px;
+  min-height: 29px;
+}
+.poseViewport {
+  position: relative;
+  min-height: 0;
+  margin-top: -74px;
+}
+.poseCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.poseCanvas:active {
+  cursor: grabbing;
+}
+.poseProgress {
+  position: absolute;
+  left: 22px;
+  bottom: 14px;
+  color: #ffb875;
+  font: 12px var(--mono);
+  background: #101925df;
+  border-radius: 6px;
+  padding: 7px 10px;
+  max-width: 90%;
+}
+.poseProgress.good {
+  color: var(--mint);
+}
+.poseProgress:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 2px;
+  margin-right: 7px;
+}
+.poseDock {
+  background: #101a26;
+  border-top: 1px solid var(--line);
+  padding: 13px 23px 16px;
+  min-width: 0;
+}
+.poseActions > span,
+.poseSteps {
+  flex: 1;
+}
+.poseActions {
+  flex-wrap: wrap;
+}
+.poseFrames {
+  padding-top: 12px;
+}
+.poseSteps {
+  overflow: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+.poseSteps button {
+  font: 13px var(--mono);
+  color: var(--mint);
+  padding: 0 9px;
+}
+.poseSteps small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.posePanel {
+  display: flex;
+  flex-direction: column;
+  background: #111b28;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+  min-height: 0;
+}
+.poseModel:not(:empty) {
+  border-bottom: 1px solid var(--line);
+  padding: 18px 20px;
+}
+.poseModel label {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.poseModel select {
+  width: 100%;
+  text-overflow: ellipsis;
+  margin-top: 9px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.poseAxes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 18px;
+}
+.poseHeading {
+  justify-content: space-between;
+  padding: 17px 0 12px;
+  font-size: 16px;
+}
+.poseSearch {
+  color: var(--muted);
+  background: #0c1521;
+  border: 1px solid #2b3a4c;
+  border-radius: 7px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+}
+.poseSearch input {
+  outline: none;
+  min-width: 0;
+  background: none;
+  border: none;
+  flex: 1;
+  color: white;
+  font:
+    13px Manrope,
+    cn,
+    sans-serif;
+}
+.poseSearch:focus-within {
+  border-color: var(--mint);
+}
+.poseScroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3d5065 transparent;
+  margin: 0 -18px;
+  padding: 0 17px 16px;
+}
+.poseScroll summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #111b28;
+  padding: 12px 2px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--mint);
+}
+.poseScroll summary span {
+  font: 11px var(--mono);
+  margin-left: 5px;
+  color: var(--muted);
+}
+.poseJoint {
+  background: #182434;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 11px 13px;
+  margin: 0 0 9px;
+  scroll-margin-top: 45px;
+}
+.poseJoint:hover {
+  border-color: #3e536a;
+}
+.poseJoint.selected {
+  border-color: #986044;
+  background: #292526;
+}
+.poseJoint b {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+}
+.poseJoint small {
+  font: 12px var(--mono);
+  color: #9bb0c5;
+}
+.poseJoint input[type="number"] {
+  font: 13px var(--mono);
+  width: 73px;
+  background: #0e1825;
+  color: #fff;
+  text-align: right;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid #35475c;
+  appearance: textfield;
+}
+.poseJoint input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.poseJoint input[type="range"] {
+  accent-color: var(--warm);
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  height: 18px;
+}
+.poseJoint > div + div {
+  margin-top: 9px;
+}
+.poseJoint span {
+  font: 11px var(--mono);
+  color: #9eb4cc;
+}
+.poseDialog {
+  background: #111c2a;
+  color: #e7f2ff;
+  border: 1px solid #324456;
+  border-radius: 14px;
+  padding: 0 24px;
+  max-height: 78dvh;
+  width: min(780px, 92vw);
+  overscroll-behavior: contain;
+}
+.poseDialog::backdrop {
+  background: #060c14bb;
+  backdrop-filter: blur(5px);
+}
+.poseDialogTop {
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #111c2a;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.poseDialog .rcSources {
+  margin-top: 16px;
+}
+@media (max-width: 1050px) {
+  .poseLab {
+    grid-template-columns: minmax(0, 1fr) 308px;
+  }
+  .poseHead .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .poseTools {
+    padding: 14px 12px 0;
+  }
+  .poseViewport {
+    margin-top: -48px;
+  }
+  .poseLab button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .poseDock {
+    padding: 10px;
+  }
+  .poseActions,
+  .poseFrames {
+    gap: 6px;
+  }
+}
+@media (max-width: 800px) {
+  .poseLab {
+    grid-template-columns: 100%;
+    grid-template-rows: 50px minmax(0, 57fr) minmax(0, 43fr);
+  }
+  .poseHead {
+    padding: 0 11px;
+    gap: 9px;
+  }
+  .poseHead .rcBack {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .poseHead .brand,
+  .poseHead .poseTrail,
+  .poseHead b,
+  .poseHead .repoLink > span,
+  .poseHead .repoLink > svg:last-child {
+    display: none;
+  }
+  .poseHead .repoLink {
+    min-height: 30px;
+    gap: 5px;
+    padding: 0 7px;
+  }
+  .poseViewport {
+    margin-top: -35px;
+  }
+  .poseProgress {
+    left: 8px;
+    bottom: 6px;
+    font-size: 10px;
+    padding: 5px;
+  }
+  .poseTools {
+    padding: 8px 10px 0;
+  }
+  .poseId strong {
+    font-size: 17px;
+  }
+  .poseId small {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  .poseView {
+    padding: 2px;
+  }
+  .poseView button {
+    padding: 0 6px;
+    min-height: 26px;
+    font-size: 11px;
+  }
+  .poseDock {
+    padding: 7px 10px 8px;
+  }
+  .poseDock button,
+  .poseHeading button {
+    min-height: 30px;
+    font-size: 11px;
+    padding: 0 7px;
+    gap: 3px;
+  }
+  .poseActions {
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .poseActions button svg {
+    display: none;
+  }
+  .poseActions > span {
+    display: none;
+  }
+  .poseFrames {
+    padding-top: 6px;
+  }
+  .poseSteps small {
+    font-size: 10px;
+  }
+  .posePanel {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .poseModel:not(:empty) {
+    padding: 6px 12px;
+  }
+  .poseModel label {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 12px;
+  }
+  .poseModel select {
+    margin: 0;
+    min-width: 0;
+    min-height: 30px;
+  }
+  .poseAxes {
+    display: grid;
+    grid-template-columns: 133px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 13px;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0 12px;
+  }
+  .poseHeading {
+    font-size: 14px;
+    padding: 7px 0;
+  }
+  .poseSearch {
+    padding: 7px;
+    margin: 0;
+  }
+  .poseSearch input {
+    font-size: 11px;
+  }
+  .poseScroll {
+    grid-column: 1/-1;
+    align-self: stretch;
+    padding: 0 12px 15px;
+    margin: 0 -12px;
+  }
+  .poseScroll summary {
+    padding: 8px 2px;
+  }
+  .poseJoint {
+    padding: 8px 10px;
+  }
+  .poseJoint > div + div {
+    margin-top: 4px;
+  }
+}
+@media (max-height: 580px) and (max-width: 800px) {
+  .poseLab {
+    overflow: auto;
+    grid-template-rows: 50px 400px 400px;
   }
 }
