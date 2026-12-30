@@ -15,6 +15,14 @@ import {
   values,
   position,
   angles,
+  frame,
+  orientation,
+  rotationMatrix,
+  rotationVector,
+  fromRotationVector,
+  unitQuaternion,
+  angleTolerance,
+  positionTolerance,
   validate,
   clamp,
   inverse,
@@ -175,6 +183,9 @@ export function mount(root, I) {
     playing = 0,
     points = 16000,
     section = null,
+    ikMode = "xyz",
+    scalarFirst = false,
+    ikQuat = null,
     ikTarget = null,
     ikResult = "",
     files = [];
@@ -258,6 +269,7 @@ export function mount(root, I) {
             progress === undefined ? 4 : 2,
           )),
       );
+    if ($(".armLiveQuat")) $(".armLiveQuat").value = quatText();
     if ($(".armMatrix"))
       all(".armMatrix span").forEach((el, i) => {
         const j = i % 4,
@@ -296,7 +308,7 @@ export function mount(root, I) {
     move();
     panel();
     selected();
-    if (tab === "ik" && ikTarget) scene?.goal(ikTarget);
+    showTarget();
     if (fit) scene?.fit(undefined, tab === "space");
     resample();
   }
@@ -398,11 +410,8 @@ export function mount(root, I) {
     stop();
     tab = name;
     if (name === "space") flags.cloud = true;
-    if (name === "ik")
-      ikTarget ??= position(pose)
-        .toArray()
-        .map((v) => fmt(v, 4));
-    scene?.goal(name === "ik" ? ikTarget : null);
+    if (name === "ik" && !ikTarget) captureTarget();
+    showTarget();
     scene?.fit(undefined, name === "space");
     panel();
     selected();
@@ -497,20 +506,127 @@ export function mount(root, I) {
      }
      <p>在关节限位内做 Halton 采样，点选样本可还原姿态。范围是采样估计，未计算碰撞、负载和姿态约束。关节滑块只改变当前姿态。</p>`;
     }
-    if (tab === "ik") {
-      ikTarget ??= position(pose).toArray();
-      body.innerHTML = `<h3>末端位置逆解</h3><form class="armSolve">
-     ${triple("目标位置 · 基座坐标 / mm", "goal", ikTarget)}
-     <div class="armLine">${btn("here", "取当前值", "", "", "读取当前 TCP")}<button class="orange">求解并预览</button></div>
-     ${btn("pick", "在当前 Z 平面选点", I("Crosshair", 15), "armPick wide")}
-     <div role="status" class="armSolveInfo">${ikResult}</div></form>
-     <h4>末端齐次矩阵</h4><div class="armMatrix">${matrixText(pose)}</div>
-     <p>阻尼最小二乘 · 多初值。仅约束位置，允许姿态变化。未收敛时保留原位，不代表目标一定不可达。</p>
-     <p>R / P / Y 为绕固定轴 X、Y、Z 的滚转、俯仰、偏航角，单位为度。平移量以毫米表示。</p>`;
-    }
+    if (tab === "ik") solvePanel();
     if (tab === "ik") picking(false);
     selected();
     updateHistory();
+  }
+  function captureTarget() {
+    ikTarget = position(pose).toArray();
+    ikQuat = orientation(pose);
+    ikResult = "";
+    showTarget();
+  }
+  function showTarget() {
+    scene?.goal(
+      tab === "ik" ? ikTarget : null,
+      ikMode === "xyz" ? null : ikQuat,
+    );
+  }
+  function solveStatus(message, failed = false) {
+    ikResult = message;
+    const el = $(".armSolveInfo");
+    if (el) {
+      el.textContent = message;
+      el.classList.toggle("failed", failed);
+    }
+  }
+  function targetFields() {
+    const matrix = rotationMatrix(ikQuat).setPosition(...ikTarget);
+    if (ikMode === "matrix") {
+      const rows = [0, 1, 2, 3].map((i) =>
+        [0, 1, 2, 3].map((j) => fmt(matrix.elements[i + 4 * j], 9)).join(" "),
+      );
+      return `<label>基座到 TCP · 行优先 / mm<textarea name="transform" spellcheck="false" required>${rows.join("\n")}</textarea></label>`;
+    }
+    let html = triple("目标位置 · 基座坐标 / mm", "goal", ikTarget);
+    if (ikMode === "rpy")
+      html += triple("目标姿态 · 固定轴 XYZ / °", "rpy", angles(matrix), [
+        "Roll",
+        "Pitch",
+        "Yaw",
+      ]);
+    if (ikMode === "quat") {
+      const keys = scalarFirst ? [3, 0, 1, 2] : [0, 1, 2, 3];
+      html += `<div class="armLine armQuatHeader">目标四元数<select data-quat-order aria-label="四元数顺序">${options(
+        [
+          ["xyzw", "X Y Z W"],
+          ["wxyz", "W X Y Z"],
+        ],
+        scalarFirst ? "wxyz" : "xyzw",
+      )}</select></div>
+       <div class="armInputs armQuat">${keys.map((i) => field("quat" + i, "Q" + "xyzw"[i], ikQuat[i])).join("")}</div>`;
+    }
+    if (ikMode === "rotvec")
+      html += triple(
+        "旋转向量 · 单位轴 × 角度 / rad",
+        "rv",
+        rotationVector(ikQuat),
+        ["Rx", "Ry", "Rz"],
+      );
+    return html;
+  }
+  function readTarget(d) {
+    let xyz,
+      q = ikQuat;
+    if (ikMode === "matrix") {
+      const { rows } = parseMatrices(d.get("transform"));
+      if (rows.length !== 1) throw Error("请输入单个 4 × 4 目标位姿矩阵。");
+      xyz = rows[0].xyz;
+      q = orientation(frame(xyz, rows[0].rpy));
+    } else {
+      xyz = read3(d, "goal");
+      if (ikMode === "rpy") q = orientation(frame(xyz, read3(d, "rpy")));
+      if (ikMode === "rotvec") q = fromRotationVector(read3(d, "rv"));
+      if (ikMode === "quat")
+        q = unitQuaternion(
+          [0, 1, 2, 3].map((i) => Number(d.get("quat" + i))),
+        ).toArray();
+    }
+    if (
+      xyz.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7) ||
+      !q.every(Number.isFinite)
+    )
+      throw Error("请检查目标数值。");
+    ikTarget = xyz;
+    ikQuat = q;
+    showTarget();
+  }
+  function solvePanel() {
+    if (!ikTarget) captureTarget();
+    const modes = [
+      ["xyz", "XYZ · 仅位置"],
+      ["rpy", "XYZ + RPY"],
+      ["quat", "XYZ + 四元数"],
+      ["rotvec", "XYZ + 旋转向量"],
+      ["matrix", "4 × 4 齐次矩阵"],
+    ];
+    const tips = {
+      xyz: "仅约束位置，允许姿态变化。",
+      rpy: "按 Rz(Yaw) Ry(Pitch) Rx(Roll) 组合。俯仰接近 ±90° 时可改用四元数。",
+      quat: "W 为实部。非零四元数会自动归一化，q 和 −q 表示同一姿态。",
+      rotvec: "方向是旋转轴，长度是旋转角（弧度）。零向量对应无旋转。",
+      matrix:
+        "粘贴一个刚体变换矩阵，前三列为旋转，最后一列为位置，末行为 0 0 0 1。",
+    };
+    const full = ikMode !== "xyz";
+    const dof = model.rows.filter((j) => j.kind !== "F" && j.hi > j.lo).length;
+    body.innerHTML = `<div class="armLine"><h3>末端逆解</h3><select aria-label="逆解目标格式" data-ik-mode>${options(modes, ikMode)}</select></div>
+    <form class="armSolve">
+     ${targetFields()}
+     <p>${tips[ikMode]}</p>
+     <div class="armLine">${btn("here", "取当前值", "", "", "读取当前 TCP 位姿")}<button class="orange">求解并预览</button></div>
+     ${btn("pick", "在当前 Z 平面选点", I("Crosshair", 15), "armPick wide")}
+     <div role="status" class="armSolveInfo">${esc(ikResult)}</div></form>
+     <h4>当前 TCP · 基座坐标</h4><div class="armMatrix">${matrixText(pose)}</div>
+     <p>当前四元数 · X Y Z W</p><input class="armLiveQuat" aria-label="当前 TCP 四元数 XYZW" readonly value="${quatText()}">
+     <p>${full ? "目标坐标轴由红、绿、蓝分别指示 X、Y、Z。" : ""}位置误差 ≤ ${positionTolerance} mm${full ? " 且姿态误差 ≤ " + angleTolerance + "°" : ""} 时应用结果，未收敛时保留原位。</p>
+     ${full && dof < 6 ? `<p>当前有 ${dof} 个可动关节，部分位置和姿态无法同时满足。可切换到仅位置模式。</p>` : ""}`;
+  }
+  function quatText() {
+    return orientation(pose)
+      .map((v) => fmt(v, 7))
+      .join("  ");
   }
   function params(j) {
     const form = $(".armEditForm"),
@@ -769,22 +885,31 @@ export function mount(root, I) {
       if (e.target.matches(".armSolve")) {
         stop();
         picking(false);
-        const target = read3(d, "goal");
-        if (target.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7))
-          throw Error("请检查目标数值。");
-        ikTarget = target;
-        scene?.goal(target);
-        const result = inverse(model, target);
-        const ok = result.error <= 0.1;
-        const residual = "，求解残差 " + result.error.toFixed(3) + " mm";
-        const status = (label) => {
-          ikResult = label + residual;
-          $(".armSolveInfo").textContent = ikResult;
-        };
-        if (ok) {
-          status("正在移动");
-          travel(result.q, () => status("已到达"));
-        } else status("未收敛 · 保留原位");
+        try {
+          readTarget(d);
+        } catch (err) {
+          solveStatus(err.message, true);
+          return;
+        }
+        const full = ikMode !== "xyz";
+        if (ikMode === "quat")
+          ikQuat.forEach(
+            (v, i) =>
+              (e.target.elements.namedItem("quat" + i).value = fmt(v, 9)),
+          );
+        const result = inverse(model, ikTarget, full ? ikQuat : null);
+        const residual =
+          "位置 " +
+          result.error.toFixed(3) +
+          " mm" +
+          (full ? " · 姿态 " + result.angleError.toFixed(3) + "°" : "");
+        if (result.ok) {
+          solveStatus("正在移动 · 目标解误差 " + residual);
+          travel(result.q, () => {
+            if (!full) ikQuat = orientation(pose);
+            solveStatus("已到达 · " + residual);
+          });
+        } else solveStatus("未收敛 · 保留原位。最佳尝试误差 " + residual, true);
         return;
       }
       const next = structuredClone(model);
@@ -842,15 +967,17 @@ export function mount(root, I) {
       section.z = Number(el.value);
       $('[name="z"]').value = fmt(section.z, 3);
       showCloud();
-    } else if (el.closest(".armSolve")) {
+    } else if (el.closest(".armSolve") && !el.matches("select")) {
       stop(false);
-      const t = read3(new FormData(el.form), "goal");
-      if (t.every(Number.isFinite)) {
-        ikTarget = t;
-        scene?.goal(t);
+      solveStatus("");
+      if (!el.form.checkValidity()) return;
+      try {
+        readTarget(new FormData(el.form));
+      } catch (err) {
+        picking(false);
+        scene?.goal(null);
+        solveStatus(err.message, true);
       }
-      $(".armSolveInfo").textContent = "";
-      ikResult = "";
     } else if (el.matches(".armDialog textarea")) tips();
   });
   listen(root, "change", async (e) => {
@@ -858,7 +985,14 @@ export function mount(root, I) {
       ds = el.dataset;
     try {
       if (el === chooser && el.value !== "user") replace(preset(el.value));
-      else if ("q" in ds) {
+      else if ("ikMode" in ds || "quatOrder" in ds) {
+        stop();
+        if ("ikMode" in ds) ikMode = el.value;
+        else scalarFirst = el.value === "wxyz";
+        ikResult = "";
+        showTarget();
+        panel(false);
+      } else if ("q" in ds) {
         const j = model.rows[+ds.q];
         el.value = fmt(j.q, 4);
         if (snapshot) remember(snapshot);
@@ -978,8 +1112,7 @@ export function mount(root, I) {
             if (model.rows.some((r) => r.q !== 0))
               note("部分关节的限位不含零，已停在最近的限位。");
             if (tab === "ik") {
-              ikTarget = position(pose).toArray();
-              scene?.goal(ikTarget);
+              captureTarget();
             }
             if (tab === "ik" || tab === "build") panel(false);
           },
@@ -1009,13 +1142,17 @@ export function mount(root, I) {
         stop();
         if (!scene) throw Error("需要 WebGL 视图。");
         if (!$(".armSolve").reportValidity()) return;
+        try {
+          readTarget(new FormData($(".armSolve")));
+        } catch (err) {
+          solveStatus(err.message, true);
+          return;
+        }
         picking(!hit.classList.contains("on"));
       }
       if (action === "here") {
         stop();
-        ikTarget = position(pose).toArray();
-        ikResult = "";
-        scene?.goal(ikTarget);
+        captureTarget();
         panel();
       }
       if (action === "matrix") switchTab("ik");
@@ -1086,8 +1223,7 @@ export function mount(root, I) {
             sample.pose(i),
             () => {
               if (tab === "ik") {
-                ikTarget = position(pose).toArray();
-                scene.goal(ikTarget);
+                captureTarget();
                 panel();
               } else if (tab === "build") panel(false);
               note("已回放样本 #" + (i + 1), 1800);
@@ -1103,13 +1239,13 @@ export function mount(root, I) {
           picking(false);
           ikTarget = [...xy.map((v) => fmt(v)), ikTarget[2]];
           ikResult = "";
-          scene.goal(ikTarget);
+          showTarget();
           panel(false);
         },
       );
       scene.build(model, visuals);
       scene.move(trace, pose);
-      if (tab === "ik") scene.goal(ikTarget);
+      showTarget();
       selected();
       showCloud();
       scene.fit("iso", tab === "space");

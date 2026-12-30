@@ -245,6 +245,18 @@ export function mountScene(host, select, pick, pickXY) {
   const cursor = new T.MeshBasicMaterial({ color: 0xffac52 });
   part(target, new T.OctahedronGeometry(1), cursor);
   const hoop = part(target, new T.TorusGeometry(1.8, 0.1, 8, 40), cursor);
+  const goalAxes = group(target);
+  [0xff5b51, 0x57f18c, 0x448dff].forEach((color, i) => {
+    const direction = new V().setComponent(i, 1);
+    const arrow = new T.ArrowHelper(direction, new V(), 9, color, 1.7, 0.86);
+    for (const child of arrow.children) {
+      child.material.depthTest = false;
+      child.material.depthWrite = false;
+      child.material.transparent = true;
+      child.renderOrder = 4;
+    }
+    goalAxes.add(arrow);
+  });
   target.visible = false;
   const plane = new T.GridHelper(2, 20, 0xff803e, 0xffb676);
   plane.rotation.x = PI / 2;
@@ -712,7 +724,9 @@ export function mountScene(host, select, pick, pickXY) {
     fit,
     setCloud,
     picking,
-    goal(xyz) {
+    goal(xyz, xyzw = null) {
+      goalAxes.visible = !!xyzw;
+      if (xyzw) goalAxes.quaternion.fromArray(xyzw);
       target.visible = !!xyz;
       if (xyz) {
         target.position.set(...xyz);

@@ -947,3 +947,47 @@
     overflow: auto;
   }
 }
+
+.armSolve .armLegend:first-child {
+  margin-top: 0;
+}
+.armSolve textarea[name="transform"] {
+  height: 115px;
+  font: 12px/1.8 var(--mono);
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+}
+.armSolve .armQuatHeader {
+  font-size: 13px;
+  color: #dde6f1;
+}
+.armSolve .armQuatHeader select {
+  height: 30px;
+  font: 12px var(--mono);
+}
+.armInputs.armQuat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 6px;
+}
+.armSolve input[type="number"] {
+  appearance: textfield;
+  padding: 5px 6px;
+}
+.armSolve input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+.armSolveInfo.failed {
+  color: #ffb780;
+}
+.armLab .armLiveQuat {
+  font: 12px var(--mono);
+  margin-top: 6px;
+  cursor: text;
+  color: #8aebdb;
+}
+.armBody [data-ik-mode] {
+  max-width: 67%;
+  font-size: 13px;
+}
