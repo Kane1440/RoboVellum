@@ -430,3 +430,53 @@
     font-size: 12px;
   }
 }
+
+.rcTile {
+  position: relative;
+  min-width: 0;
+}
+.rcTile .rcCard {
+  height: 100%;
+}
+.catalog .rcPlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #7794af55;
+  border-radius: 50%;
+  background: #0e1725df;
+  color: #dae9fa;
+}
+.catalog .rcPlay:is(:hover, [aria-pressed="true"]) {
+  background: var(--o);
+  color: #131a21;
+}
+.rcLive {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  visibility: hidden;
+}
+.rcPlaying .rcLive {
+  visibility: visible;
+}
+.rcPlaying .rcVisual :is(img, canvas) {
+  opacity: 0;
+}
+.rcPlaying .rcCard {
+  border-color: var(--aqua);
+}
+.rcBadge {
+  z-index: 2;
+}
+.catalog .rcPlay {
+  z-index: 3;
+}

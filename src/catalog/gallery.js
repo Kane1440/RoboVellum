@@ -1,3 +1,4 @@
+import { auditions } from "./audition.js";
 import {
   models,
   makers,
@@ -73,12 +74,12 @@ function card(m, I) {
   const hint = total
     ? `默认 URDF 外观路径 ${matched} / ${total} · ${axes} 个非固定关节`
     : "没有可预览的默认关节树";
-  return `<a class="rcCard" href="#/robots/${m.id}">
+  return `<div class="rcTile"><a class="rcCard" href="#/robots/${m.id}">
  <div class="rcThumb">${visual(m, I)}<span class="rcBadge" data-state="${stateLabel}" title="${hint}">${stateLabel === "外观齐全" ? `${axes} 关节` : stateLabel}</span></div>
  <div class="rcName"><span>${esc(m.maker)}</span><b>${esc(m.name)}</b>${I("ArrowUpRight", 18)}</div>
  <div class="rcFoot"><span>${m.type}</span><span>${m.formats.join(" · ")}</span></div>
  ${state.order === "stars" ? `<div class="rcStars">${I("Star", 14)} ${n(stars(m.top))}　${esc(m.top)}</div>` : ""}
- </a>`;
+ </a>${axes && matched ? `<button class="rcPlay" data-preview="${m.id}" aria-label="动作预览 · ${esc(m.name)}" aria-pressed="false" title="原地预览动作">${I("Play", 15)}</button>` : ""}</div>`;
 }
 function exportIndex(list) {
   const items = list.map(({ id, maker, name, type, files }) => ({
@@ -124,7 +125,9 @@ function directory(root, I) {
  <div class="rcGrid"></div><div class="rcPager"></div>
  <div class="rcNote">数据快照 ${date} · 条目包含不同配置和仿真模型。关节数包含联动关节。可交互表示有 URDF 关节树，外观齐全表示默认配置的外观路径已核对，实际加载受上游服务影响。缩略图来自关联 GitHub 仓库，缺图时优先显示 URDF 运动链。${link("./assets/catalog-credits.txt", "来源声明")}　${link("https://github.com/Kane1440/RoboVellum/issues/new?title=Robot+model+request", "提交机型")}</div>`;
   $('[name="order"]').value = state.order;
+  const stopPreview = auditions($(".rcGrid"), byId, trees, I);
   function render() {
+    stopPreview();
     const list = search(state.q).filter(
       (m) =>
         (!state.interactive || trees[m.id]) &&
@@ -207,7 +210,10 @@ function directory(root, I) {
     };
   $("[data-reset]").onclick = () => {
     state = { ...initial };
-    directory(root, I);
+    $(".rcFilters input").value = "";
+    $(".rcToggle input").checked = false;
+    for (const el of root.querySelectorAll("select[name]")) el.value = "";
+    render();
   };
   $(".rcGrid").onclick = () => {
     restore = window.scrollY;
@@ -217,6 +223,7 @@ function directory(root, I) {
     window.scrollTo(0, restore);
     restore = 0;
   }
+  return stopPreview;
 }
 
 const tips = {
