@@ -123,6 +123,7 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 - **找模型**　试试「宇树 G1」「智元」「UR5e」或「毅力号」。可以按厂商、类型分组，叠加文件格式与外观筛选。903 个条目有默认 URDF 关节树，其中 892 个已核对全部外观路径。路径齐全仍可能遇到网络、材质或格式问题。外观缺件时可以切换 URDF 配置。按 Stars 排序时取条目全部文件来源中最高的仓库星数。同一仓库的多款模型可能打平。
 - **整机调姿**　直接打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Go2](https://kane1440.github.io/RoboVellum/#/robots/unitreego2)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot)、[Panda](https://kane1440.github.io/RoboVellum/#/robots/frankaroboticspanda) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)。拖动旋转视角，滚轮缩放，点击部件定位关节。滑块或数值框控制角度和位移，勾选「关节树」叠加骨架。右侧可以切换同一机型的 URDF 配置。
 - **编排动作**　G1 默认提供挥手、深蹲和前伸。也可以摆好姿势，点「记录姿势」，调整后再记录一次。点编号回到某一帧，点「播放」平滑串联动作。每个图鉴配置最多保存 24 帧，存储在当前浏览器。零位受限位约束，复位回到展示姿态。
+- **复用动作**　「动作设置」支持 0.25× 至 2× 播放、循环和 JSON 导入导出。文件只记录独立关节的位置（弧度、米）与播放设置。另一台电脑打开相同机型和 URDF 配置，校验通过后可追加或替换全部帧。动作文件仅供可视化。
 - **预览范围**　整机展示使用 URDF 的 visual 和关节变换，浮动或平面关节保持初始变换。缺失或极大的限位采用演示范围。动画仅做运动学插值，未计算碰撞、接触力或动态平衡。非 URDF 条目保留文件入口。
 - **取原文件**　详情页可按提交版本查找原文件和整个资源包。MJCF、SDF、Webots PROTO、USD 需对应工具。Xacro 先展开成 URDF。资源路径、插件、贴图等可能另有依赖。格式索引不保证仿真器能直接运行。
 - **导出索引 JSON**　下载当前所有匹配条目及所选格式的文件地址，跨越全部分页。导出包含仓库、提交、路径和链接。模型文件与网格需按原项目说明获取。

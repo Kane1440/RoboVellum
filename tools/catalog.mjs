@@ -186,6 +186,45 @@ try {
   assert(Number(await shoulder.inputValue()) > 145);
   await action("reset");
   assert.equal(Number(await shoulder.inputValue()), 0);
+  await action("clips");
+  await p.selectOption(".clipDialog select", "2");
+  await p.check(".clipDialog input[type=checkbox]");
+  const [download] = await Promise.all([
+    p.waitForEvent("download"),
+    action("exportClip"),
+  ]);
+  const json = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(json.speed, 2);
+  assert.equal(json.loop, true);
+  assert.equal(json.frames.length, 2);
+  const upload = (data) =>
+    p.setInputFiles(".clipDialog input[type=file]", {
+      name: "test.motion.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+  await upload({ ...json, model: "unrelated" });
+  await p.waitForSelector('.clipDialog [role="status"]:has-text("配置不同")');
+  assert(await p.isHidden('[data-do="replaceClip"]'));
+  assert.equal(await p.locator(".poseSteps button").count(), 2);
+  const invalid = structuredClone(json);
+  invalid.frames[0][0] = 1e9;
+  await upload(invalid);
+  await p.waitForSelector('.clipDialog [role="status"]:has-text("越界")');
+  await upload(json);
+  await action("appendClip");
+  assert.equal(await p.locator(".poseSteps button").count(), 4);
+  await action("clips");
+  await upload(json);
+  await action("replaceClip");
+  assert.equal(await p.locator(".poseSteps button").count(), 2);
+  await action("play");
+  await p.waitForTimeout(1550);
+  assert(await p.isVisible('[data-do="play"].playing'));
+  await action("play");
+  assert(await p.isVisible('[data-do="play"].paused'));
+  await action("play");
+  await action("reset");
   await action("demo0");
   await p.waitForFunction(
     () =>

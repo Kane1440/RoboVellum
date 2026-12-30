@@ -126,6 +126,28 @@ export function rigging(tree, id) {
         return n.includes("c1") ? (up ? 0.15 : -0.15) * sign : 0;
       });
     motions["交替抬腿"] = [rest, tripod(true), rest, tripod(false), rest];
+  } else if (
+    ["psyonicabilityhand", "linkerbotl6", "linkerbotl20"].includes(id) &&
+    axes.some((i) => tree.joints[i][2].includes("index_"))
+  ) {
+    const curl = (fingers) =>
+      at((name, i) => {
+        if (
+          !fingers.some((f) => name.includes(f + "_")) ||
+          /mcp_roll/.test(name)
+        )
+          return 0;
+        const [lo, hi] = limits[i];
+        const target = Math.abs(lo) > Math.abs(hi) ? lo : hi;
+        return target * (name.includes("thumb") ? 0.42 : 0.68);
+      });
+    const fingers = ["pinky", "ring", "middle", "index", "thumb"];
+    motions["握拳"] = [rest, curl(fingers), curl(fingers), rest];
+    motions["依次屈指"] = [
+      rest,
+      ...fingers.map((_, i) => curl(fingers.slice(0, i + 1))),
+      rest,
+    ];
   } else if (axes.length) {
     const sweep = (sign) =>
       at((name, i) => {

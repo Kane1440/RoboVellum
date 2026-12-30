@@ -1,3 +1,4 @@
+import { clips, downloadClip } from "./clips.js";
 import { esc } from "./index.js";
 import { readBody, populate } from "./body.js";
 import { studio } from "./stage.js";
@@ -22,14 +23,15 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
  <div class="poseViewport"><canvas class="poseCanvas" aria-label="${esc(m.name)} 整机三维视图"></canvas><div class="poseProgress" role="status">读取 URDF…</div></div>
  <div class="poseDock"><div class="poseActions"></div><div class="poseFrames"></div></div></div>
  <aside class="posePanel"><div class="poseModel"></div><div class="poseAxes"></div></aside>
- <dialog class="poseDialog"><div class="poseDialogTop"><b>${esc(m.name)} · 模型资源</b>${icon("close", "关闭", "X")}</div>${resources}</dialog>`;
+ <dialog class="poseDialog"><div class="poseDialogTop"><b>${esc(m.name)} · 模型资源</b>${icon("close", "关闭", "X")}</div>${resources}</dialog><dialog class="poseDialog clipDialog" aria-label="动作设置"></dialog>`;
   if (variants.length) {
     $(".poseModel").innerHTML =
       `<label>URDF 配置<select aria-label="URDF 配置">${variants.map((i) => `<option value="${i}" title="${esc(m.files[i][1])}">${i + 1} · ${esc(m.files[i][1].split("/").pop())}</option>`).join("")}</select></label>`;
     $(".poseModel select").value = tree?.file ?? variants[0];
     $(".poseModel select").onchange = (e) => start(Number(e.target.value));
   }
-  const dialog = $("dialog");
+  const dialog = $("dialog"),
+    editor = $(".clipDialog");
   if (!local) $('[data-do="files"]').onclick = () => dialog.showModal();
   $('[data-do="close"]').onclick = () => dialog.close();
   let dispose = () => {};
@@ -40,6 +42,7 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
     let scene,
       animation = 0;
     dispose = () => {
+      editor.close();
       ctrl.abort();
       cancelAnimationFrame(animation);
       scene?.destroy();
@@ -76,7 +79,10 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       }
     }
     if (signal.aborted) return;
-    const { axes, limits, solve, zero, rest, motions } = rigging(body, m.id);
+    const rig = rigging(body, m.id);
+    const { axes, limits, solve, zero, rest, motions } = rig;
+    const clip = clips(m, m.files[index], body, rig);
+    const settings = { speed: 1, loop: false };
     let q = rest.slice(),
       selected = -1,
       controls = new Map();
@@ -103,7 +109,7 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
           saved = stored.slice(0, 24).map(solve);
       } catch {}
     $(".poseId small").textContent =
-      `${body.joints.length + 1} 连杆　/　${axes.length} 可调关节${body.mimics?.length ? "　/　" + body.mimics.length + " 联动" : ""}`;
+      `${body.joints.length + 1} 连杆 / ${axes.length} 可调关节${body.mimics?.length ? " / " + body.mimics.length + " 联动" : ""}`;
     $(".poseAxes").innerHTML =
       `<div class="poseHeading"><strong>关节调姿</strong>${button("reset", "复位", "RotateCcw")}</div>
   <div class="poseSearch">${I("Search", 15)}<input type="search" aria-label="查找关节" placeholder="查找关节或点击模型部件"></div>
@@ -218,24 +224,42 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       const poses =
         resume?.poses ||
         (q.every((v, i) => v === sequence[0][i]) ? sequence : [q, ...sequence]);
-      paused = { button: el, poses, phase: resume?.phase || 0 };
-      const start = performance.now() - paused.phase * 850;
+      paused = {
+        button: el,
+        poses,
+        phase: resume?.phase || 0,
+        cycling: resume?.cycling || false,
+      };
+      let last = performance.now();
       el.dataset.label = el.innerHTML;
       el.innerHTML = I("Pause", 15) + "暂停";
       el.classList.add("playing");
       focus(-1);
       function tick(now) {
-        const phase = Math.max(0, now - start) / 850;
-        paused.phase = phase;
-        update(interpolate(poses, phase));
-        if (phase >= poses.length - 1) stop();
+        paused.phase += (Math.max(0, now - last) * settings.speed) / 850;
+        last = now;
+        const end = paused.poses.length - 1;
+        if (paused.phase >= end && settings.loop) {
+          // Blend back to frame 1. Never repeat the entry pose from before playback.
+          if (!paused.cycling) {
+            const closed = sequence[0].every(
+              (x, i) => x === sequence.at(-1)[i],
+            );
+            paused.poses = closed ? sequence : [...sequence, sequence[0]];
+            paused.phase -= end - (sequence.length - 1);
+            paused.cycling = true;
+          }
+          paused.phase %= paused.poses.length - 1;
+        }
+        update(interpolate(paused.poses, paused.phase));
+        if (paused.phase >= paused.poses.length - 1) stop();
         else animation = requestAnimationFrame(tick);
       }
       animation = requestAnimationFrame(tick);
     }
     function timeline() {
       $(".poseFrames").innerHTML =
-        `${button("save", "记录姿势", "Plus", "accent")}<div class="poseSteps">${saved.map((_, i) => button("step" + i, String(i + 1).padStart(2, "0"))).join("") || "<small>记录两个姿势，编排动作</small>"}</div>${icon("undo", "删除末帧", "Undo2")}${button("play", "播放", "Play")}`;
+        `${button("save", "记录姿势", "Plus", "accent")}<div class="poseSteps">${saved.map((_, i) => button("step" + i, String(i + 1).padStart(2, "0"))).join("") || "<small>记录两个姿势，编排动作</small>"}</div>${icon("undo", "删除末帧", "Undo2")}<button data-do="clips" title="动作设置与导入导出" aria-label="动作设置与导入导出">${I("SlidersHorizontal", 16)}<span>动作设置</span></button>${button("play", "播放", "Play")}`;
       $('[data-do="save"]').disabled = saved.length >= 24 || !axes.length;
       $('[data-do="undo"]').disabled = !saved.length;
       $('[data-do="play"]').disabled = saved.length < 2;
@@ -247,6 +271,63 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
             localStorage.setItem(key, JSON.stringify(saved));
           } catch {}
       };
+      $('[data-do="clips"]').disabled = !axes.length;
+      on("clips", () => {
+        editor.innerHTML = `<div class="poseDialogTop"><b>动作编排 · ${saved.length} / 24 帧</b>${icon("dismiss", "关闭动作设置", "X")}</div>
+        <div class="clipRow"><label>播放速度 <select aria-label="播放速度">${clip.speeds.map((v) => `<option value="${v}">${v}×</option>`).join("")}</select></label>
+        <label><input type="checkbox"> 循环播放</label></div>
+        <div class="clipRow">${button("exportClip", "导出动作", "FileDown")}${button("importClip", "导入动作", "FileUp")}
+        <input hidden type="file" accept=".json,application/json"></div>
+        <p>JSON 仅保存当前配置的关节姿势和播放设置。导入前可先导出备份。</p>
+        <p role="status"></p><div class="clipRow" hidden>${button("appendClip", "追加")}${button("replaceClip", "替换全部帧", "", "accent")}</div>`;
+        const speed = editor.querySelector("select"),
+          loop = editor.querySelector("input[type=checkbox]"),
+          file = editor.querySelector("input[type=file]"),
+          message = editor.querySelector('[role="status"]'),
+          confirm = message.nextElementSibling;
+        speed.value = settings.speed;
+        loop.checked = settings.loop;
+        speed.onchange = () => (settings.speed = Number(speed.value));
+        loop.onchange = () => (settings.loop = loop.checked);
+        on("dismiss", () => editor.close());
+        $('[data-do="exportClip"]').disabled = !saved.length;
+        on("exportClip", () =>
+          downloadClip(clip.encode(saved, settings), m.id || "local"),
+        );
+        on("importClip", () => file.click());
+        file.onchange = async () => {
+          const f = file.files[0];
+          if (!f) return;
+          file.value = "";
+          confirm.hidden = true;
+          try {
+            if (f.size > 2e6) throw Error("动作文件不能超过 2 MB");
+            const result = clip.decode(await f.text());
+            if (signal.aborted || !editor.open || !file.isConnected) return;
+            const { poses, speed, loop } = result;
+            const fits = poses.length + saved.length <= 24;
+            message.textContent = `已校验 ${poses.length} 帧 · ${speed}×${loop ? " · 循环" : ""}${fits ? "" : " · 追加会超出 24 帧"}`;
+            confirm.hidden = false;
+            $('[data-do="appendClip"]').disabled = !fits || !saved.length;
+            $('[data-do="replaceClip"]').textContent = saved.length
+              ? "替换全部帧"
+              : "确认导入";
+            function apply(append) {
+              stop();
+              saved = append ? [...saved, ...poses] : poses;
+              Object.assign(settings, { speed, loop });
+              update(poses[0]);
+              editor.close();
+              persist();
+            }
+            on("appendClip", () => apply(true));
+            on("replaceClip", () => apply(false));
+          } catch (err) {
+            message.textContent = err.message;
+          }
+        };
+        editor.showModal();
+      });
       on("save", () => {
         stop();
         saved.push(q.slice());
