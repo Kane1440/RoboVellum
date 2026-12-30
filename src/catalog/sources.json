@@ -1,0 +1,513 @@
+{
+  "date": "2026-12-30",
+  "repos": {
+    "ANYbotics/anymal_b_simple_description": [
+      "988b5df22b84761bdf08111b1c2ccc883793f456",
+      96
+    ],
+    "ANYbotics/anymal_c_simple_description": [
+      "87b68511622f0f17e78d9ddca7d862f150a93fb4",
+      75
+    ],
+    "ANYbotics/anymal_d_simple_description": [
+      "d5bf4dc3a81af81a16b9598fc15c98e339f45a33",
+      23
+    ],
+    "AgibotTech/A3-A3U-robot-model": [
+      "4a7d69bd5d09a1d4f92e3954dcd60bfbb98d2a77",
+      33
+    ],
+    "AgibotTech/Agibot_D1_MaxPro": [
+      "7828aef8238388c11267e56d5e44bac9f6dd2eb4",
+      2
+    ],
+    "AgibotTech/agibot_x1_train": [
+      "e6651b9ab843fd1b1be70c087bfb7e8b28e44ccd",
+      1700
+    ],
+    "AgibotTech/agibot_x2_urdf": [
+      "575cc6b988f976c23550e0db85aa1e5475d3652d",
+      22
+    ],
+    "AutonomyLab/create_robot": [
+      "5e2215bda34b15e2d5d5ea4ede8bb9d2cf9003f0",
+      227
+    ],
+    "BoosterRobotics/booster_assets": [
+      "12a97516f57469078707afb587a5f84c1cb110d1",
+      44
+    ],
+    "BoosterRobotics/booster_gym": [
+      "da396a06d6eed99e2de72d7749c48ee8748950f9",
+      314
+    ],
+    "BrainCoTech/brainco-description": [
+      "17aefcdbb56efc03c78ac5a4a56f19f3ec71c466",
+      34
+    ],
+    "BrainCoTech/revo2_description": [
+      "1ae4522df48e01e4471b7ea6cc67f85a042d289e",
+      5
+    ],
+    "Daniella1/urdf_files_dataset": [
+      "81f4cdac42c3a51ba88833180db5bf3697988c87",
+      599
+    ],
+    "DeepRoboticsLab/deep_robotics_model": [
+      "b428a57aefbbd8955e6a610dd3bebd92c2e8cbf5",
+      98
+    ],
+    "Derek-TH-Wang/mini_cheetah_urdf": [
+      "1988bceb26e81f28594a16e7d5e6abe5cbb27ace",
+      5
+    ],
+    "Dobot-Arm/DOBOT_6Axis_ROS2_V4": [
+      "7807ef8fb31e8f86a76cd474a4a9cddffef6eca9",
+      129
+    ],
+    "Dobot-Arm/dobot_atom_urdf": [
+      "d27e011e490c59002097966ef22492d98d06f6a4",
+      8
+    ],
+    "DoosanRobotics/doosan-robot2": [
+      "8a17c43590f30ed21b229fa9beb0047e66def641",
+      180
+    ],
+    "FFTAI/Wiki-GRx-Models": [
+      "aacfbfd4ed78e2b5d6f6f080cc02e2535e4c8fee",
+      44
+    ],
+    "G-Levine/rhea_description": [
+      "cd305cf289e84238a6f61d9623bb27897ec71bcb",
+      278
+    ],
+    "GalaxyGeneralRobotics/galbot_one_golf_description": [
+      "b27007d5da7def704b2b309e4404d6d07e41ada4",
+      36
+    ],
+    "GalaxyGeneralRobotics/galbot_s1_description": [
+      "cb758e557a880c70260c7883207334aed2aa3c65",
+      15
+    ],
+    "Gepetto/example-robot-data": [
+      "d40d936be95e6563912b20202dfd7e0173536513",
+      293
+    ],
+    "HighTorque-Robotics/HT_Robot_URDF": [
+      "5675b9aa238d5c0431bd376f9fc708308c617d7b",
+      15
+    ],
+    "HybridRobotics/berkeley_humanoid_description": [
+      "d0d13d3f81d795480e25ed1910eaf83d5f0a1d0b",
+      52
+    ],
+    "ImChong/Robot_Description_Gallery_Online": [
+      "8c8df0b1e4c480b703aa9b46298354bb43e06724",
+      8
+    ],
+    "JakaCobot/jaka_ros2": [
+      "7e985b78fe3c7807507fb81e8119b76f794e3bae",
+      13
+    ],
+    "Kinovarobotics/ros2_kortex": [
+      "b2aa46b29ae8fadd5b293c57e3500925c61eb8e8",
+      137
+    ],
+    "LejuRobotics/kuavo-ros-opensource": [
+      "ce18c38d769aa87e0b090383b496a96164b14a01",
+      64
+    ],
+    "MagiclabRobotics/magicbot-gen1_description": [
+      "413a3a50cee2013f654f7c436ac131b935be4e84",
+      7
+    ],
+    "MagiclabRobotics/magicbot-z1_description": [
+      "f58c620ac323fe8c1ffda410d9fdb9074fe8adfc",
+      6
+    ],
+    "MagiclabRobotics/magicdog-w_description": [
+      "0de1ee339ca41c40c36b50eb51490df74291d2b2",
+      1
+    ],
+    "MagiclabRobotics/magicdog_description": [
+      "e37cd1dca176b9aa19721bb5029dd377a1f3ed92",
+      3
+    ],
+    "Noetix-Robotics/noetix_bumi_lab": [
+      "2454535c967cd1d6f04dfe0f0289f3c6c608e596",
+      8
+    ],
+    "Noetix-Robotics/noetix_e1_lab": [
+      "5a1d62d57d26499f10fc840df7b9f9d0331f5c72",
+      19
+    ],
+    "Noetix-Robotics/noetix_n2_gym": [
+      "153aad12dcc44aeafe378efe2f652873b02e0d89",
+      26
+    ],
+    "Open-X-Humanoid/TienKung_URDF": [
+      "648143414b263ab928e604ec77784e0250537987",
+      63
+    ],
+    "PX4/PX4-gazebo-models": [
+      "46f42e7b39d300af2cbe395f1a4a8424a78e5a23",
+      120
+    ],
+    "ROBOTIS-GIT/ROBOTIS-OP3-Common": [
+      "0780e54c2064a42089b0cf970d716ae44fec9233",
+      14
+    ],
+    "ROBOTIS-GIT/docs": [
+      "5fc20e258e1370777e660e4431ed01ea982f991f",
+      5
+    ],
+    "ROBOTIS-GIT/open_manipulator": [
+      "9d66eee9d563c30df8776dff8681d80279d877e1",
+      682
+    ],
+    "Rayckey/GingerURDF": [
+      "6a1307cd0ee2b77c82f8839cdce3a2e2eed2bd8f",
+      0
+    ],
+    "RealManRobot/ros2_rm_robot": [
+      "5f6c295d4f181c8428302e211e9cb53a4c3983bf",
+      223
+    ],
+    "RethinkRobotics/baxter_common": [
+      "6c4b0f375fe4e356a3b12df26ef7c0d5e58df86e",
+      60
+    ],
+    "Rhoban/sigmaban_urdf": [
+      "d5d023fd35800d00d7647000bce8602617a4960d",
+      4
+    ],
+    "RobotLocomotion/drake": [
+      "e7cd32726458077771ca2a9d09939bcae4cfa3d0",
+      4315
+    ],
+    "TechmanRobotInc/tmr_ros2": [
+      "c40bfc0d296337311f311c837861fd6318b00407",
+      75
+    ],
+    "TheRobotStudio/SO-ARM100": [
+      "141aea7bcac2744d92998e30268c413202a56f96",
+      8717
+    ],
+    "UBTECH-Robot/WalkerS2-Model": [
+      "ca2ab983363d52a5e22ddf3a4d979ceaa675c374",
+      14
+    ],
+    "UMich-BipedLab/cassie_description": [
+      "96323f3d0cc2cb7101cb92d7fcf4650abdcb2e81",
+      38
+    ],
+    "a-price/robotiq_arg85_description": [
+      "a65190bdbb0666609fe7e8c3bb17341e09e81625",
+      63
+    ],
+    "adubredu/DigitRobot.jl": [
+      "bd3b99e2297c48c5f818f521791a9f8daf3ee303",
+      43
+    ],
+    "agilexrobotics/piper_ros": [
+      "ac41fcbcdda598f01b51cf6175ed9a24d0dacadc",
+      379
+    ],
+    "agilexrobotics/ugv_gazebo_sim": [
+      "49e93b4b936f33880f92102d9a1f0d8a8552efd5",
+      341
+    ],
+    "ankurhanda/robot-assets": [
+      "24b61c71c07e831a55c5bac1e8d3e2ee83ff9b99",
+      70
+    ],
+    "apirrone/Open_Duck_Mini": [
+      "b23317a485b3cec7d8417f352478778b3475173c",
+      4969
+    ],
+    "bbokser/spryped": [
+      "f360a6b78667a4d97c86cad465ef8f4c9512462b",
+      7
+    ],
+    "bulletphysics/bullet3": [
+      "d3afe76132fc76b0f9b2359cbaef47a3766e7fbb",
+      15036
+    ],
+    "cyberbotics/webots": [
+      "7e757d2c236c48420a8db4b82f5676628440daee",
+      4855
+    ],
+    "elephantrobotics/mycobot_ros2": [
+      "63b081a33ab7c27eb3d9b83d9dbada58cf3f35b2",
+      142
+    ],
+    "engineai-robotics/engineai_legged_gym": [
+      "1a659aa0aa77445766ecea6d95708a5812e9f290",
+      520
+    ],
+    "engineai-robotics/engineai_robotics_description": [
+      "c392a4dc95e3666db7fc746f3c4c3cd0e2dedb5e",
+      16
+    ],
+    "engineai-robotics/engineai_robotics_native_sdk": [
+      "3f7565e18a4c3a93e48702c77e7664ff0b43883f",
+      78
+    ],
+    "facebookresearch/differentiable-robot-model": [
+      "d7bd1b3b8ef1d6dabe9b68474a622185c510e112",
+      261
+    ],
+    "fiveages-sim/robot_descriptions": [
+      "bd491829961a8562306515001103af3b3737fbc7",
+      100
+    ],
+    "gbionics/gb-robot-models": [
+      "3377978fefa32baccec166e2d1f88c620e4d1638",
+      34
+    ],
+    "gkjohnson/nasa-urdf-robots": [
+      "1f89ecba9112361cde5beda617575bdd7b811b24",
+      41
+    ],
+    "google-deepmind/mujoco_menagerie": [
+      "0b8773ab17a2472e819ac366cd9f73d4df352435",
+      4746
+    ],
+    "hshi74/toddlerbot": [
+      "6258f95d23d86c02f01e6d3e6763a9986c2cf8ec",
+      826
+    ],
+    "hyyyyyyz/awesome-robot-arm-zoo": [
+      "ca0cabe27dfe1d5151fd58659e8cb981a878a98e",
+      6
+    ],
+    "iRobotEducation/create3_sim": [
+      "6c305843afcfe094bf8eb2a0c6997f531e526b9d",
+      134
+    ],
+    "ianathompson/eDO_description": [
+      "17b3f92f834746106d6a4befaab8eeab3ac248e6",
+      1
+    ],
+    "iotdesignshop/dexhand_description": [
+      "211b0ea23e21215532613711c383ea6823423c0c",
+      19
+    ],
+    "jackal/jackal": [
+      "4ddf9b578bb7abce1115c8dc59d8b7f86aa9268c",
+      185
+    ],
+    "jhu-lcsr-attic/bhand_model": [
+      "937f4186d6458bd682a7dae825fb6f4efe56ec69",
+      2
+    ],
+    "jrl-umi3218/jvrc_description": [
+      "80a2aacca2dc1e3aa3d590bbe991a4ef14d54e56",
+      0
+    ],
+    "jrl-umi3218/pepper_description": [
+      "b953b44c39935dc4c9d4cffa15e733850a33e5df",
+      4
+    ],
+    "laas/simple_humanoid_description": [
+      "4e859aed7df3c29954c9cca2a1ecb94069f7cfce",
+      10
+    ],
+    "leap-hand/LEAP_Hand_Sim": [
+      "150bc3d4b61fd6619193ba5a8ef209f3609ced89",
+      220
+    ],
+    "limxdynamics/humanoid-description": [
+      "cfbacf6a8bf0e52f7fac98dcd34eedac0b9e9d30",
+      15
+    ],
+    "limxdynamics/tron1-robot-description": [
+      "106a2c6b9549fc9d0d9728d3468ecade141a9991",
+      23
+    ],
+    "limxdynamics/tron2-robot-description": [
+      "0b68a827353edadec31fcbc06a6c731310654a45",
+      21
+    ],
+    "linker-bot/linkerhand-urdf": [
+      "49f26021b0a91ff5c33150df22970c07bb548672",
+      73
+    ],
+    "loongOpen/loong_retarget": [
+      "f4924844b17fc419b7353b5898b7c34d443269be",
+      9
+    ],
+    "makerspet/oomwoo-one": [
+      "a630d1c77255072d280a2a41a7a2bd1a1c98cadd",
+      69
+    ],
+    "makerspet/oomwoo_urdf": [
+      "6ededc2f28fd1a86ecf26da2dd3a58d6fcfc2004",
+      17
+    ],
+    "minsungchu/robot-urdf-collection": [
+      "21763b1631c64aa194a946451cf8e561a03937cb",
+      0
+    ],
+    "neobotix/neo_robot_descriptions": [
+      "477c753347a515967130a4bd602e0392005bee78",
+      3
+    ],
+    "openai/roboschool": [
+      "d32bcb2b35b94168b5ce27233ca62f3c8678886f",
+      2162
+    ],
+    "orcahand/orcahand_description": [
+      "78580a550c30cf03e3d984380227eeeca4d06b26",
+      427
+    ],
+    "osrf/car_demo": [
+      "38a4686dd573739dcd237187030efba3ce4913b0",
+      557
+    ],
+    "oymotion/rohand_urdf_ros2": [
+      "1f1375454fd44234760e9ece3f4aa95787a8bdfb",
+      6
+    ],
+    "pollen-robotics/microduck_rl": [
+      "5cb94acc14fdaeca0e0e2b20e076b18761db0aaf",
+      3123
+    ],
+    "poppy-project/poppy_ergo_jr_description": [
+      "7eb32bd385afa11dea5e6a6b6a4a86a0243aaa2b",
+      1
+    ],
+    "poppy-project/poppy_torso_description": [
+      "6beeec3d76fb72b7548cce7c73aad722f8884522",
+      4
+    ],
+    "psyonicinc/ability-hand-api": [
+      "26ca07956df2caa471b935b6dafd2ced40c887a8",
+      53
+    ],
+    "ridgeback/ridgeback": [
+      "7f2489993f1369906e808402e8f45e4c2aebf5b3",
+      31
+    ],
+    "rimim/AWD": [
+      "9022468fb50cbf69b716b0d71f101cb8f7435b4f",
+      105
+    ],
+    "robot-descriptions/fanuc_m710ic_description": [
+      "bd15b7138c680e80c499c5f4a3f7f38723e41ac8",
+      2
+    ],
+    "robot-descriptions/i2rt": [
+      "7809b5b17227162d265f922e2e10598c0e214322",
+      0
+    ],
+    "robot-descriptions/jaxon_description": [
+      "4a0cb7a4a737864312f8d6e3f89823a741539bfc",
+      3
+    ],
+    "robot-descriptions/stretch_description": [
+      "4b838429fe4c5d9f2937efe698444bd68968f376",
+      0
+    ],
+    "roboterax/models": [
+      "e8660e664e39e5b80ebb1f252e1b77b0e6929cff",
+      15
+    ],
+    "robotology/icub-models": [
+      "dca8c618c264be70ce285bad38040411725e3551",
+      47
+    ],
+    "ros-aldebaran/romeo_robot": [
+      "e53c8f3d705739cfd00fd9f2b4418dc1f8a2b733",
+      5
+    ],
+    "ros-industrial/abb": [
+      "45f4769d826cf3ac62a65495f2db67b78b0c81df",
+      212
+    ],
+    "ros-industrial/fanuc": [
+      "d8f42bd73584b255df87098395512538882caea1",
+      216
+    ],
+    "ros-industrial/kuka_experimental": [
+      "8d9292b04a22628b1b78d989e2ddd3abb913bf92",
+      346
+    ],
+    "ros-industrial/motoman": [
+      "846fbbc57c60223f12bf4795ea6404982d57709e",
+      174
+    ],
+    "ros-industrial/staubli": [
+      "367d92ec7432867d9ba87c3399d49a940c4afc67",
+      21
+    ],
+    "ros-industrial/staubli_experimental": [
+      "256a71acea2161b64e12af1a6b925a7f26695007",
+      29
+    ],
+    "ros-industrial/universal_robot": [
+      "39ad110d8f2e8f66856a201cca88aa7a7025e3eb",
+      1429
+    ],
+    "shadow-robot/sr_common": [
+      "172c3d9c3715ee75eb10dfe4ee57e26a342b4529",
+      37
+    ],
+    "sharpa-robotics/sharpa-urdf-usd-xml": [
+      "8007f8aba499373bf6cae0e5c2d8fd10148cae36",
+      37
+    ],
+    "shbang91/draco3_description": [
+      "5afd19733d7b3e9f1135ba93e0aad90ed1a24cc7",
+      1
+    ],
+    "tesollodelto/tesollo_model": [
+      "2ce9aca00945af09bb1ad038f3f509824167119e",
+      13
+    ],
+    "timqian/bambot": [
+      "eba23eb2f4db4e0761911f983cd1a9f72e247a7b",
+      978
+    ],
+    "unitreerobotics/unitree_mujoco": [
+      "1eb6642e3f3fdfb7fb13a9794fd6a2dd93ea0e7d",
+      1362
+    ],
+    "unitreerobotics/unitree_ros": [
+      "aba18f45d1bc4398b9e78293c63f4e2e6c520b71",
+      1681
+    ],
+    "upkie/upkie_description": [
+      "94735fbe6137276a41de0ff4cc04d2e533fa9e33",
+      37
+    ],
+    "uynitsuj/rby1_description": [
+      "e4c07203aa0a0d1b6b3b39da105cb00a77e2bc72",
+      0
+    ],
+    "warthog-cpr/warthog": [
+      "55555b6db5fc7aa7b710b5652f7cb5bf0589ec6a",
+      16
+    ],
+    "whats-lab/RoboticsHandURDF_Assets": [
+      "3ce8b2d3d9cb456cd4549c434806538d36fbc167",
+      0
+    ],
+    "wirobotics-rih/allex_model": [
+      "5e120529b106902898382fbd3eb9cec3188deaa2",
+      63
+    ],
+    "work-r-labs/robots": [
+      "ab6aa489855256de07ba46c7b45887fdbc42b607",
+      67
+    ],
+    "wuji-technology/wuji-hand-description": [
+      "bbc2f64eec834aae616eacc2db1f69016f860c2d",
+      29
+    ],
+    "zsibot/genisom_model": [
+      "4b288f7693e80d78b281001fb5125fb9cbc42106",
+      24
+    ]
+  }
+}
