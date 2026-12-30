@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { open } from "./browser.mjs";
+import { demoPath, jointPath, preview } from "../src/arm/motion.js";
 import {
   preset,
   values,
@@ -25,6 +26,32 @@ function near(arr, target, eps = 1e-6) {
   );
 }
 const pos = (m, q = values(m)) => position(compile(m).evaluate(q)).toArray();
+// Check limit behavior and TCP path geometry even when playback starts at a hard stop.
+for (const name of ["scara", "five", "six", "seven", "plane"]) {
+  const m = preset(name);
+  m.rows.forEach((j, i) => (j.q = i % 2 ? j.lo : j.hi));
+  const cycle = demoPath(m),
+    transition = jointPath(
+      m,
+      m.rows.map((j, i) => (i % 2 ? j.hi : j.lo)),
+    );
+  near(cycle(0), values(m));
+  near(cycle(1), values(m));
+  near(transition.pose(0), values(m));
+  near(
+    transition.pose(1),
+    m.rows.map((j, i) => (i % 2 ? j.hi : j.lo)),
+  );
+  for (const path of [cycle, transition.pose]) {
+    const { points, bounds } = preview(compile(m), path, 96);
+    points.forEach((p, i) => {
+      const q = path(i / 96);
+      assert.ok(q.every((v, j) => v >= m.rows[j].lo && v <= m.rows[j].hi));
+      near(p.toArray(), pos(m, q));
+      assert.ok(bounds.containsPoint(p));
+    });
+  }
+}
 const plane = preset("plane");
 near(pos(plane, [0, 0]), [500, 0, 0]);
 near(pos(plane, [90, 180]), [0, 100, 0]);
@@ -125,8 +152,40 @@ try {
     assert.equal(await p.locator(".armJog [data-row]").count(), i + 4);
     near(await tcp(), pos(preset(k)), 0.01);
   }
+  await choose("six");
+  await p.selectOption("[data-speed]", "2");
+  await act("play");
+  const firstAngle = 'input[type=number][data-q="0"]';
+  await p.waitForFunction(
+    (sel) => Math.abs(+document.querySelector(sel).value - 10) > 0.2,
+    firstAngle,
+  );
+  await act("play");
+  const paused = await tcp();
+  await p.waitForTimeout(200);
+  near(await tcp(), paused);
+  await act("play");
+  await p.waitForFunction(
+    (x) =>
+      Math.abs(+document.querySelector(".armReadout b").textContent - x) > 0.02,
+    paused[0],
+  );
+  await act("play");
+  await act("undo");
+  near(await tcp(), pos(preset("six")), 0.01);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await act("view:side");
+  await act("reset");
+  assert.equal(
+    await p.locator(".armStage.moving,.armStage.reframing").count(),
+    0,
+  );
+  near(await tcp(), pos(preset("six"), Array(6).fill(0)), 0.01);
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await p.selectOption("[data-speed]", "1");
   await choose("plane");
   await act("reset");
+  await p.waitForSelector(".armStage:not(.moving)");
   near(await tcp(), [500, 0, 0]);
   await q(0, 90);
   near(await tcp(), [0, 500, 0]);
@@ -155,6 +214,7 @@ try {
   await field("goal0", 260);
   await field("goal1", 175);
   await p.click(".armSolve .orange");
+  await p.waitForSelector(".armStage:not(.moving)");
   near(await tcp(), [260, 175, 0], 0.1);
   const prev = await tcp();
   await field("goal0", 600);
