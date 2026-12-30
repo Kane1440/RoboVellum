@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<!-- Joint origins and lengths in meters. One revolute and one prismatic DOF. -->
+<robot name="rotary_lift">
+  <material name="graphite"><color rgba="0.025 0.043 0.079 1"/></material>
+  <material name="aluminum"><color rgba="0.73 0.80 0.89 1"/></material>
+  <material name="orange"><color rgba="1 0.19 0.013 1"/></material>
+  <link name="base">
+    <visual>
+      <origin xyz="0 0 0.012"/>
+      <geometry><cylinder radius="0.084" length="0.024"/></geometry>
+      <material name="graphite"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.08"/>
+      <geometry><cylinder radius="0.05" length="0.116"/></geometry>
+      <material name="aluminum"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.144"/>
+      <geometry><cylinder radius="0.051" length="0.012"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+  <link name="turn">
+    <visual>
+      <origin xyz="0 0 0.012"/>
+      <geometry><cylinder radius="0.052" length="0.044"/></geometry>
+      <material name="graphite"/>
+    </visual>
+    <visual>
+      <origin xyz="0.125 0 0.012"/>
+      <geometry><box size="0.25 0.063 0.04"/></geometry>
+      <material name="aluminum"/>
+    </visual>
+    <visual>
+      <origin xyz="0.25 0 0.09"/>
+      <geometry><box size="0.056 0.064 0.25"/></geometry>
+      <material name="graphite"/>
+    </visual>
+    <visual>
+      <origin xyz="0.25 0 0.221"/>
+      <geometry><box size="0.058 0.068 0.012"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+  <link name="lift">
+    <visual>
+      <origin xyz="0.044 0 0"/>
+      <geometry><box size="0.032 0.066 0.045"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+  <link name="tool">
+    <visual>
+      <origin xyz="0.012 0 0" rpy="0 1.57079633 0"/>
+      <geometry><cylinder radius="0.019" length="0.024"/></geometry>
+      <material name="aluminum"/>
+    </visual>
+  </link>
+  <joint name="turntable" type="revolute">
+    <parent link="base"/><child link="turn"/>
+    <origin xyz="0 0 0.16"/><axis xyz="0 0 1"/>
+    <limit lower="-2.8" upper="2.8" effort="20" velocity="1"/>
+  </joint>
+  <joint name="elevator" type="prismatic">
+    <parent link="turn"/><child link="lift"/>
+    <origin xyz="0.25 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="0" upper="0.2" effort="20" velocity="0.2"/>
+  </joint>
+  <joint name="mount" type="fixed">
+    <parent link="lift"/><child link="tool"/>
+    <origin xyz="0.06 0 0"/>
+  </joint>
+</robot>
