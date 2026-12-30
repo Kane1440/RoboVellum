@@ -1,3 +1,4 @@
+import { Vector3 } from "three";
 import { clips, downloadClip } from "./clips.js";
 import { esc } from "./index.js";
 import { readBody, populate } from "./body.js";
@@ -48,6 +49,8 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       scene?.destroy();
     };
     const viewport = $(".poseViewport");
+    viewport.querySelector(".probeReadout")?.remove();
+    viewport.querySelector(".jointHandle")?.remove();
     delete viewport.dataset.loaded;
     delete viewport.dataset.total;
     $(".poseView .on")?.classList.remove("on");
@@ -94,6 +97,16 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
     }
     const key = "rv-poses-v1-" + m.id + "-" + index + "-" + q.length;
     let saved = [];
+    function editFrame(index = -1) {
+      const overwrite = $('[data-do="overwrite"]');
+      overwrite.hidden = index < 0;
+      overwrite.title = "用当前姿势更新第 " + (index + 1) + " 帧";
+      overwrite.setAttribute("aria-label", overwrite.title);
+      overwrite.dataset.index = index;
+      root
+        .querySelectorAll(".poseSteps button")
+        .forEach((b, i) => b.classList.toggle("on", index === i));
+    }
     if (!local)
       try {
         const stored = JSON.parse(localStorage.getItem(key));
@@ -136,15 +149,148 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
   ${Object.keys(motions)
     .map((label, i) => button("demo" + i, label, "Play"))
     .join("")}
-  ${button("zero", "零位")}<span></span>${button("rig", "关节树", "Waypoints")}${button("grid", "网格", "Grid2X2", "on")}</div><div class="poseFrames"></div>`;
+  <span></span>${button("zero", "零位")}${button("trace", "轨迹", "Route")}${button("rig", "透视", "Layers")}${button("grid", "网格", "Grid2X2", "on")}</div>
+  <div class="poseSeek" hidden>${icon("previous", "上一关键帧", "ChevronLeft")}<input type="range" min="0" step="any" aria-label="动作进度">${icon("next", "下一关键帧", "ChevronRight")}<output></output></div>
+  <div class="poseFrames"></div>`;
     function on(k, f) {
       const el = $('[data-do="' + k + '"]');
       if (el) el.onclick = () => f(el);
     }
-    function focus(i, scroll) {
+    const seek = $(".poseSeek"),
+      scrub = seek.querySelector("input"),
+      clock = seek.querySelector("output");
+    const trace = $('[data-do="trace"]'),
+      xray = $('[data-do="rig"]');
+    trace.disabled = xray.disabled = true;
+    trace.title = "显示当前动作路径，点模型表面更换跟踪点";
+    xray.title = "透视外壳，查看关节树";
+    const meter = document.createElement("div");
+    meter.className = "probeReadout";
+    meter.hidden = true;
+    viewport.append(meter);
+    const show = (value) => {
+      if (!value) {
+        meter.hidden = true;
+        return;
+      }
+      if (meter.hidden || meter.dataset.link !== value.name) {
+        meter.hidden = false;
+        meter.dataset.link = value.name;
+        meter.innerHTML = `<b>${esc(value.name)}</b><span></span><small></small>`;
+        meter.title =
+          "相对根连杆的坐标和整段动作的采样路径长度，点模型表面换点";
+      }
+      meter.children[1].textContent = value.xyz
+        .map((v, i) => "XYZ"[i] + " " + (v * 1000).toFixed(1))
+        .join("  ");
+      meter.lastChild.textContent = `根坐标 · mm　参考路径 ${(value.length * 1000).toFixed(1)} mm`;
+    };
+    const handle = document.createElement("div");
+    handle.className = "jointHandle";
+    handle.innerHTML = `<small></small><div>${icon("minus", "减小关节值", "Minus")}<button data-do="drag" title="左右拖动数值 · 按住 Shift 精调" aria-label="拖动调节关节值"></button>${icon("plus", "增大关节值", "Plus")}</div>`;
+    handle.hidden = true;
+    viewport.append(handle);
+    const grip = handle.querySelector('[data-do="drag"]');
+    function syncHandle() {
+      if (selected < 0 || !scene) {
+        handle.hidden = true;
+        return;
+      }
+      const j = body.joints[selected];
+      const { scale } = controls.get(selected);
+      const val = q[selected] * scale;
+      handle.firstChild.textContent = j[2].replace(/_joint$/i, "");
+      grip.textContent = val.toFixed(1) + (j[3] === "P" ? " mm" : "°");
+      handle.querySelector('[data-do="minus"]').disabled =
+        q[selected] <= limits[selected][0];
+      handle.querySelector('[data-do="plus"]').disabled =
+        q[selected] >= limits[selected][1];
+    }
+    function place({ x, y, z }) {
+      if (selected < 0) return;
+      const w = viewport.clientWidth,
+        h = viewport.clientHeight;
+      handle.hidden = Math.abs(z) > 1 || Math.abs(x) > 1 || Math.abs(y) > 1;
+      const left = (w * (1 + x)) / 2,
+        top = (h * (1 - y)) / 2;
+      const gap = w > 640 ? 48 : 23;
+      const hx = left < w / 2 ? left - handle.offsetWidth - gap : left + gap;
+      handle.style.left =
+        Math.max(5, Math.min(w - handle.offsetWidth - 5, hx)) + "px";
+      handle.style.top =
+        Math.max(
+          52,
+          Math.min(h - handle.offsetHeight - 6, top - handle.offsetHeight / 2),
+        ) + "px";
+    }
+    function nudge(v) {
+      stop();
+      const next = q.slice();
+      next[selected] = v / controls.get(selected).scale;
+      update(next);
+    }
+    const current = () => q[selected] * controls.get(selected).scale;
+    on("minus", () => nudge(current() - 1));
+    on("plus", () => nudge(current() + 1));
+    grip.onkeydown = (e) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      nudge(
+        current() + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.1 : 1),
+      );
+    };
+    grip.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      stop();
+      grip.setPointerCapture(e.pointerId);
+      const v = current(),
+        x = e.clientX;
+      grip.onpointermove = (ev) => {
+        if (ev.pointerId === e.pointerId)
+          nudge(v + (ev.clientX - x) * (ev.shiftKey ? 0.05 : 0.5));
+      };
+    };
+    grip.onlostpointercapture = () => (grip.onpointermove = null);
+    let picked = null;
+    let active,
+      paused = null;
+    function redrawPath() {
+      if (!scene || trace.disabled) return;
+      scene.trace(
+        trace.classList.contains("on") ? active.poses : null,
+        solve,
+        picked,
+        show,
+      );
+    }
+    function display(phase) {
+      const end = active.poses.length - 1;
+      scrub.max = end;
+      scrub.value = phase;
+      scrub.style.setProperty("--fraction", (phase / end) * 100 + "%");
+      scrub.style.setProperty("--interval", 100 / end + "%");
+      clock.textContent = `${(phase * 0.85).toFixed(2)} / ${(end * 0.85).toFixed(2)} s`;
+      scrub.setAttribute("aria-valuetext", clock.textContent);
+    }
+    function showSequence(poses, el, phase = 0) {
+      const change = active?.poses !== poses || poses === saved;
+      active?.el.classList.remove("currentClip");
+      el.classList.add("currentClip");
+      active = { poses, el };
+      seek.hidden = false;
+      display(phase);
+      if (change) redrawPath();
+    }
+    function focus(i, scroll, point) {
+      const previous = selected;
       while (i >= 0 && !controls.has(i)) i = body.joints[i][0];
       controls.get(selected)?.row.classList.remove("selected");
       selected = i;
+      if (point || previous !== i || i < 0) {
+        picked = point || (i >= 0 ? { link: i, local: new Vector3() } : null);
+        redrawPath();
+      }
+      syncHandle();
       scene?.select(i);
       const row = controls.get(i)?.row;
       if (!row) return;
@@ -168,7 +314,6 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       }
     }
     $(".poseSearch input").oninput = filter;
-    let paused = null;
     function stop() {
       paused = null;
       cancelAnimationFrame(animation);
@@ -180,12 +325,33 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
         el.innerHTML = el.dataset.label;
       }
     }
+    function seekTo(phase) {
+      editFrame();
+      const { poses, el } = active;
+      stop();
+      phase = Math.max(0, Math.min(poses.length - 1, phase));
+      update(interpolate(poses, phase));
+      display(phase);
+      if (phase === poses.length - 1) return;
+      paused = { button: el, poses, phase };
+      el.dataset.label = el.innerHTML;
+      el.classList.add("paused");
+      el.innerHTML = I("Play", 15) + (el.dataset.motion || "继续");
+    }
+    scrub.oninput = () => seekTo(scrub.valueAsNumber);
+    on("previous", () => seekTo(Math.ceil(scrub.valueAsNumber - 1e-6) - 1));
+    on("next", () => seekTo(Math.floor(scrub.valueAsNumber + 1e-6) + 1));
+    on("trace", (el) => {
+      el.classList.toggle("on");
+      redrawPath();
+    });
     function update(next) {
       q = solve(next);
       for (const [i, { slider, number, scale }] of controls) {
         slider.value = q[i] * scale;
         number.value = +(q[i] * scale).toFixed(2);
       }
+      syncHandle();
       if (scene) scene.move(q);
       else draw(canvas, body, { values: q, joint: selected });
     }
@@ -212,9 +378,11 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       };
     }
     function play(sequence, el) {
+      editFrame();
+      const title = el.dataset.motion;
       if (el.classList.contains("playing")) {
         cancelAnimationFrame(animation);
-        el.innerHTML = I("Play", 15) + "继续";
+        el.innerHTML = I("Play", 15) + (title || "继续");
         el.classList.replace("playing", "paused");
         return;
       }
@@ -232,9 +400,9 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       };
       let last = performance.now();
       el.dataset.label = el.innerHTML;
-      el.innerHTML = I("Pause", 15) + "暂停";
+      el.innerHTML = I("Pause", 15) + (title || "暂停");
       el.classList.add("playing");
-      focus(-1);
+      showSequence(poses, el, paused.phase);
       function tick(now) {
         paused.phase += (Math.max(0, now - last) * settings.speed) / 850;
         last = now;
@@ -251,6 +419,9 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
           }
           paused.phase %= paused.poses.length - 1;
         }
+        if (active.poses !== paused.poses)
+          showSequence(paused.poses, el, paused.phase);
+        else display(Math.min(paused.poses.length - 1, paused.phase));
         update(interpolate(paused.poses, paused.phase));
         if (paused.phase >= paused.poses.length - 1) stop();
         else animation = requestAnimationFrame(tick);
@@ -259,7 +430,7 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
     }
     function timeline() {
       $(".poseFrames").innerHTML =
-        `${button("save", "记录姿势", "Plus", "accent")}<div class="poseSteps">${saved.map((_, i) => button("step" + i, String(i + 1).padStart(2, "0"))).join("") || "<small>记录两个姿势，编排动作</small>"}</div>${icon("undo", "删除末帧", "Undo2")}<button data-do="clips" title="动作设置与导入导出" aria-label="动作设置与导入导出">${I("SlidersHorizontal", 16)}<span>动作设置</span></button>${button("play", "播放", "Play")}`;
+        `${button("save", "记录姿势", "Plus", "accent")}<div class="poseSteps">${saved.map((_, i) => button("step" + i, String(i + 1).padStart(2, "0"))).join("") || "<small>记录两个姿势，编排动作</small>"}</div><button data-do="overwrite" hidden>${I("Check", 15)}<span>更新帧</span></button>${icon("undo", "删除末帧", "Undo2")}<button data-do="clips" title="动作设置与导入导出" aria-label="动作设置与导入导出">${I("SlidersHorizontal", 16)}<span>动作设置</span></button>${button("play", "播放", "Play")}`;
       $('[data-do="save"]').disabled = saved.length >= 24 || !axes.length;
       $('[data-do="undo"]').disabled = !saved.length;
       $('[data-do="play"]').disabled = saved.length < 2;
@@ -276,6 +447,17 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
         editor.innerHTML = `<div class="poseDialogTop"><b>动作编排 · ${saved.length} / 24 帧</b>${icon("dismiss", "关闭动作设置", "X")}</div>
         <div class="clipRow"><label>播放速度 <select aria-label="播放速度">${clip.speeds.map((v) => `<option value="${v}">${v}×</option>`).join("")}</select></label>
         <label><input type="checkbox"> 循环播放</label></div>
+        ${
+          Object.keys(motions).length
+            ? `<div class="clipRow"><select aria-label="选择预设动作">${Object.keys(
+                motions,
+              )
+                .map((name, i) => `<option value="${i}">${esc(name)}</option>`)
+                .join(
+                  "",
+                )}</select>${button("copyDemo", "追加预设帧", "Copy")}</div>`
+            : ""
+        }
         <div class="clipRow">${button("exportClip", "导出动作", "FileDown")}${button("importClip", "导入动作", "FileUp")}
         <input hidden type="file" accept=".json,application/json"></div>
         <p>JSON 仅保存当前配置的关节姿势和播放设置。导入前可先导出备份。</p>
@@ -285,6 +467,33 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
           file = editor.querySelector("input[type=file]"),
           message = editor.querySelector('[role="status"]'),
           confirm = message.nextElementSibling;
+        const template = editor.querySelector('[aria-label="选择预设动作"]');
+        if (template) {
+          const names = Object.keys(motions);
+          const refresh = () => {
+            const count = motions[names[template.value]].length;
+            const btn = $('[data-do="copyDemo"]');
+            btn.disabled = count + saved.length > 24;
+            btn.textContent = btn.disabled
+              ? "剩余帧数不足"
+              : "追加预设 · " + count + " 帧";
+          };
+          template.value = String(
+            Math.max(0, names.indexOf(active?.el.dataset.motion)),
+          );
+          template.onchange = refresh;
+          refresh();
+          on("copyDemo", () => {
+            const poses = motions[names[template.value]];
+            if (saved.length + poses.length > 24) return;
+            stop();
+            const start = saved.length;
+            saved.push(...poses.map((p) => p.slice()));
+            editor.close();
+            persist();
+            $('[data-do="step' + start + '"]').click();
+          });
+        }
         speed.value = settings.speed;
         loop.checked = settings.loop;
         speed.onchange = () => (settings.speed = Number(speed.value));
@@ -319,6 +528,12 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
               update(poses[0]);
               editor.close();
               persist();
+              if (saved.length >= 2)
+                showSequence(
+                  saved,
+                  $("[data-do=play]"),
+                  saved.indexOf(poses[0]),
+                );
             }
             on("appendClip", () => apply(true));
             on("replaceClip", () => apply(false));
@@ -333,27 +548,51 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
         saved.push(q.slice());
         persist();
       });
+      on("overwrite", (el) => {
+        const i = Number(el.dataset.index);
+        if (!saved[i]) return;
+        stop();
+        saved[i] = q.slice();
+        persist();
+        if (saved.length > 1) showSequence(saved, $("[data-do=play]"), i);
+        const updated = $('[data-do="step' + i + '"]');
+        updated.scrollIntoView({ block: "nearest", inline: "nearest" });
+        updated.animate(
+          [{ background: "#217969" }, { background: "#162230" }],
+          { duration: 660 },
+        );
+      });
       on("undo", () => {
         stop();
         saved.pop();
         persist();
       });
       on("play", (el) => play(saved, el));
+      const preset = Object.values(motions)[0];
+      if (saved.length >= 2)
+        showSequence(saved, $("[data-do=play]"), saved.length - 1);
+      else if (preset) showSequence(preset, $("[data-do=demo0]"));
       saved.forEach((p, i) =>
         on("step" + i, () => {
           stop();
+          editFrame(i);
+          if (saved.length >= 2) showSequence(saved, $("[data-do=play]"), i);
           update(p);
         }),
       );
     }
     timeline();
-    Object.values(motions).forEach((sequence, i) =>
-      on("demo" + i, (el) => play(sequence, el)),
-    );
+    Object.entries(motions).forEach(([name, sequence], i) => {
+      $('[data-do="demo' + i + '"]').dataset.motion = name;
+      on("demo" + i, (el) => play(sequence, el));
+    });
     on("reset", () => {
       stop();
       focus(-1);
+      editFrame();
       update(rest);
+      if (Object.values(motions).length)
+        showSequence(Object.values(motions)[0], $("[data-do=demo0]"));
     });
     on("zero", () => {
       stop();
@@ -368,9 +607,14 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
       }),
     );
     on("grid", (el) => scene?.toggle("floor", el.classList.toggle("on")));
-    on("rig", (el) => scene?.toggle("rig", el.classList.toggle("on")));
+    on("rig", (el) => {
+      const on = el.classList.toggle("on");
+      scene.toggle("rig", on || !!missing.length);
+      scene.xray(on);
+    });
     try {
-      scene = studio(canvas, body, (i) => focus(i, true));
+      scene = studio(canvas, body, (i, point) => focus(i, true, point));
+      scene.project(place);
     } catch (err) {
       const fallback = canvas.cloneNode();
       canvas.replaceWith(fallback);
@@ -405,7 +649,7 @@ export function workcell(root, m, tree, I, brand, repoLink, resources, local) {
     const rigVisible = !count || !!missing.length;
     $('[data-do="rig"]').disabled = !count;
     scene.toggle("rig", rigVisible);
-    $('[data-do="rig"]').classList.toggle("on", rigVisible);
+    trace.disabled = !active;
     scene.fit(count > 0);
     update(q);
     viewport.dataset.loaded = count;

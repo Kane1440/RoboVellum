@@ -121,8 +121,10 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 [打开模型索引](https://kane1440.github.io/RoboVellum/#/robots) · 2026-12-30 的快照包含 198 家厂商与团队、15 类、1,047 个模型条目。196 个来源仓库提供 2,083 个模型文件，其中有 1,559 个 URDF。不同载荷、代际或构型可单独收录。左右手、夹爪和文件格式等变体尽量归在同一条目，条目数不代表独立量产机型数。
 
 - **找模型**　试试「宇树 G1」「智元」「UR5e」或「毅力号」。可以按厂商、类型分组，叠加文件格式与外观筛选。903 个条目有默认 URDF 关节树，其中 892 个已核对全部外观路径。路径齐全仍可能遇到网络、材质或格式问题。外观缺件时可以切换 URDF 配置。按 Stars 排序时取条目全部文件来源中最高的仓库星数。同一仓库的多款模型可能打平。
-- **整机调姿**　直接打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Go2](https://kane1440.github.io/RoboVellum/#/robots/unitreego2)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot)、[Panda](https://kane1440.github.io/RoboVellum/#/robots/frankaroboticspanda) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)。拖动旋转视角，滚轮缩放，点击部件定位关节。滑块或数值框控制角度和位移，勾选「关节树」叠加骨架。右侧可以切换同一机型的 URDF 配置。
-- **编排动作**　G1 默认提供挥手、深蹲和前伸。也可以摆好姿势，点「记录姿势」，调整后再记录一次。点编号回到某一帧，点「播放」平滑串联动作。每个图鉴配置最多保存 24 帧，存储在当前浏览器。零位受限位约束，复位回到展示姿态。
+- **卡片预览**　点缩略图右上角的播放键，原地加载一台机器人的外观和动作。点叉号或切换卡片即可停止预览。
+- **整机调姿**　直接打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Go2](https://kane1440.github.io/RoboVellum/#/robots/unitreego2)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot)、[Panda](https://kane1440.github.io/RoboVellum/#/robots/frankaroboticspanda) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)。拖动旋转视角，滚轮缩放，点击部件定位关节。滑块或数值框控制角度和位移，点「透视」显示半透明外壳和骨架。选中关节时，橙色标记给出关节轴，左右拖动旁边的数值可调姿，按住 Shift 可精调。右侧可以切换同一机型的 URDF 配置。
+- **跟踪一个点**　打开「轨迹」，点选模型表面（例如 G1 手指尖），拖动进度条或用左右箭头逐关键帧查看。只点关节列表时跟踪关节原点。XYZ 表示该点相对根连杆的当前位置，参考路径是所选动作中该点的累计路程估计，包含往返，不计展示时的地面高度调整。手动改姿势后需要更新关键帧才会改变参考路径。
+- **编排动作**　G1 默认提供挥手、深蹲和前伸。也可以摆好姿势，点「记录姿势」，调整后再记录一次。点编号回到某一帧，点「播放」平滑串联动作。也可在「动作设置」里选择演示动作并追加预设帧，点帧编号、修改姿势、点「更新帧」覆盖这一帧。每个图鉴配置最多保存 24 帧，存储在当前浏览器。零位受限位约束，复位回到展示姿态。
 - **复用动作**　「动作设置」支持 0.25× 至 2× 播放、循环和 JSON 导入导出。文件只记录独立关节的位置（弧度、米）与播放设置。另一台电脑打开相同机型和 URDF 配置，校验通过后可追加或替换全部帧。动作文件仅供可视化。
 - **预览范围**　整机展示使用 URDF 的 visual 和关节变换，浮动或平面关节保持初始变换。缺失或极大的限位采用演示范围。动画仅做运动学插值，未计算碰撞、接触力或动态平衡。非 URDF 条目保留文件入口。
 - **取原文件**　详情页可按提交版本查找原文件和整个资源包。MJCF、SDF、Webots PROTO、USD 需对应工具。Xacro 先展开成 URDF。资源路径、插件、贴图等可能另有依赖。格式索引不保证仿真器能直接运行。

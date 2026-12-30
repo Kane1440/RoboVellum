@@ -1,9 +1,20 @@
+import { Vector3 } from "three";
+import { tracePoints } from "../src/catalog/probe.js";
 import { open } from "./browser.mjs";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { frames } from "../src/catalog/preview.js";
 import { robots } from "../src/platforms.js";
 
+// A point one metre from the axis traces a quarter-circle; the pivot stays put.
+const hinge = {
+  joints: [[-1, "arm", "j", "R", [0, 0, 0], [0, 0, 0], [0, 0, 1]]],
+};
+const sweep = [[0], [Math.PI / 2]];
+const arc = tracePoints(hinge, sweep, (q) => q, 0, new Vector3(1, 0, 0));
+assert(Math.abs(arc.length - Math.PI / 2) < 0.002);
+assert(arc.points.at(-1).distanceTo(new Vector3(0, 1, 0)) < 1e-6);
+assert.equal(tracePoints(hinge, sweep, (q) => q, 0, new Vector3()).length, 0);
 const data = async (name) =>
   JSON.parse(
     await readFile(
@@ -109,6 +120,11 @@ try {
   assert((await p.innerText(".rcBar")).includes(String(models.length)));
   assert.equal(await p.locator(".rcCard").count(), 24);
   assert(await p.isHidden("[data-reset]"));
+  await p.click("[data-preview=unitreeg1]");
+  await p.waitForSelector(".rcPlaying .rcLive");
+  assert.equal(await p.locator(".rcLive").count(), 1);
+  await p.click("[data-preview=unitreeg1]");
+  assert.equal(await p.locator(".rcLive").count(), 0);
   if (process.env.PHOTOS) await p.waitForSelector(".rcVisual.loaded img");
   for (const label of ["外观齐全", "外观缺件", "仅文件"]) {
     await p.selectOption('[name="appearance"]', label);
@@ -175,6 +191,17 @@ try {
   const slider = (joint) =>
     p.locator(`input[type=range][aria-label="${joint}_joint"]`);
   const shoulder = slider("right_shoulder_pitch");
+  await action("trace");
+  await action("next");
+  assert.equal(await p.inputValue(".poseSeek input"), "1");
+  assert.match(await p.innerText(".probeReadout"), /路径/);
+  assert(Number(await shoulder.inputValue()) < -10);
+  await action("previous");
+  assert.equal(Number(await shoulder.inputValue()), 0);
+  await action("rig");
+  await action("rig");
+  await action("trace");
+  await action("reset");
   await action("save");
   await shoulder.press("End");
   assert(Number(await shoulder.inputValue()) > 145);
@@ -187,7 +214,7 @@ try {
   await action("reset");
   assert.equal(Number(await shoulder.inputValue()), 0);
   await action("clips");
-  await p.selectOption(".clipDialog select", "2");
+  await p.selectOption('.clipDialog [aria-label="播放速度"]', "2");
   await p.check(".clipDialog input[type=checkbox]");
   const [download] = await Promise.all([
     p.waitForEvent("download"),
@@ -233,6 +260,27 @@ try {
           .value,
       ) < -15,
   );
+  await action("reset");
+  await action("clips");
+  await action("copyDemo");
+  assert.equal(await p.locator(".poseSteps button").count(), 9);
+  await action("step2");
+  await shoulder.press("Home");
+  await p.waitForSelector(".jointHandle:visible");
+  const initial = Number(await shoulder.inputValue());
+  await action("plus");
+  assert(Math.abs(Number(await shoulder.inputValue()) - initial - 1) < 1e-4);
+  const grip = await p.locator("[data-do=drag]").boundingBox();
+  await p.mouse.move(grip.x + 10, grip.y + 15);
+  await p.mouse.down();
+  await p.mouse.move(grip.x + 50, grip.y + 15, { steps: 4 });
+  await p.mouse.up();
+  const changed = Number(await shoulder.inputValue());
+  assert(changed > initial + 15);
+  await action("overwrite");
+  await action("step0");
+  await action("step2");
+  assert(Math.abs(Number(await shoulder.inputValue()) - changed) < 1e-4);
   await action("reset");
   await action("files");
   await p.waitForSelector("dialog.poseDialog[open]");

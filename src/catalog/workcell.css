@@ -613,3 +613,202 @@
     display: none;
   }
 }
+
+.poseSeek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+}
+.poseSeek output {
+  min-width: 110px;
+  text-align: right;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.poseLab .poseSeek button {
+  min-height: 26px;
+  padding: 0 5px;
+  background: none;
+  border-color: transparent;
+}
+.poseSeek input {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  cursor: ew-resize;
+  height: 22px;
+  --rail: linear-gradient(
+    to right,
+    #6ce2d0 var(--fraction),
+    #3a4c61 var(--fraction)
+  );
+  --ticks: repeating-linear-gradient(
+    to right,
+    #daeaf9 0 2px,
+    transparent 2px var(--interval)
+  );
+}
+.poseSeek input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--ticks), var(--rail);
+}
+.poseSeek input::-moz-range-track {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--ticks), var(--rail);
+}
+.poseSeek input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f1faff;
+  box-shadow: 0 0 0 3px #68ded42f;
+}
+.poseSeek input::-moz-range-thumb {
+  background: white;
+  border: 0;
+}
+.probeReadout {
+  position: absolute;
+  right: 20px;
+  bottom: 14px;
+  pointer-events: none;
+  max-width: 80%;
+  padding: 11px 14px;
+  background: #0a1522e8;
+  border: 1px solid #385360;
+  border-radius: 8px;
+  font: 12px/1.75 var(--mono);
+  color: #cae5f6;
+}
+.probeReadout b,
+.probeReadout span,
+.probeReadout small {
+  display: block;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+.probeReadout b {
+  color: var(--mint);
+}
+.probeReadout small {
+  font-size: 11px;
+  color: #97b0c6;
+}
+@media (max-width: 1050px) {
+  .poseActions button svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .poseSeek {
+    padding-top: 4px;
+    gap: 4px;
+  }
+  .poseLab .poseSeek button {
+    min-height: 22px;
+    padding: 0 3px;
+  }
+  .poseSeek output {
+    font-size: 10px;
+    min-width: 87px;
+  }
+  .probeReadout {
+    bottom: 5px;
+    right: 7px;
+    font-size: 10px;
+    padding: 4px 6px;
+    line-height: 1.55;
+  }
+  .probeReadout small {
+    font-size: 9px;
+  }
+  .poseViewport:has(.probeReadout:not([hidden])) .poseProgress.good {
+    display: none;
+  }
+}
+
+.jointHandle {
+  position: absolute;
+  border: 1px solid #b57448;
+  border-radius: 9px;
+  padding: 6px;
+  background: #0e1929f5;
+  width: 162px;
+  box-shadow: 0 5px 16px #0004;
+  text-align: center;
+}
+.jointHandle small {
+  display: block;
+  font: 11px var(--mono);
+  color: #c5d2dd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.jointHandle > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.poseLab .jointHandle button {
+  min-height: 29px;
+  padding: 0 6px;
+}
+.poseLab .jointHandle [data-do="drag"] {
+  font: 600 14px var(--mono);
+  color: #ffa26b;
+  cursor: ew-resize;
+  border: 0;
+  touch-action: none;
+  user-select: none;
+  padding: 0;
+  flex: 1;
+  background: none;
+}
+.poseLab .jointHandle [data-do="drag"]:hover {
+  background: #392a20;
+}
+.poseLab .poseActions .paused {
+  border-color: #55cab2;
+  color: var(--mint);
+}
+@media (max-width: 800px) {
+  .jointHandle {
+    width: 125px;
+    padding: 4px;
+  }
+  .poseLab .jointHandle button {
+    padding: 0 4px;
+  }
+  .poseLab .jointHandle [data-do="drag"] {
+    font-size: 11px;
+  }
+  .jointHandle small {
+    font-size: 10px;
+  }
+}
+
+.poseLab .poseDock .currentClip:not(.playing, .paused) {
+  color: var(--mint);
+  border-color: #3f796f;
+}
+.poseLab [data-do="overwrite"] {
+  color: var(--mint);
+}
+@media (max-width: 820px) {
+  .poseFrames [data-do="overwrite"] span {
+    display: none;
+  }
+  .poseFrames button {
+    padding-inline: 5px;
+  }
+}
