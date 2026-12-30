@@ -5526,3 +5526,947 @@ body:not(.operating) #main.stack {
     margin: 0 0 4px 12px;
   }
 }
+
+/* Articulated arm workspace */
+.armLab {
+  --line: #293444;
+  --h: #111924;
+  --soft: #95a9bf;
+  --o: #ff884d;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(342px, 27vw, 424px);
+  grid-template-rows: 64px minmax(0, 1fr);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background: #0b111a;
+  color: #ebf1f8;
+  font-size: 14px;
+  color-scheme: dark;
+}
+.armLab button,
+.armCut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  min-height: 34px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  color: #c8d6e7;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.armLab button:hover,
+.armCut:hover {
+  background: #ffffff0d;
+  border-color: #647487;
+  color: white;
+}
+.armLab button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.armLab button.orange {
+  background: #ff8042;
+  color: #1e120d;
+  border-color: #ff8042;
+  font-weight: 750;
+}
+.armLab button.orange:hover {
+  background: #ff9c69;
+}
+.armLab .wide {
+  width: 100%;
+  margin-top: 15px;
+  min-height: 39px;
+}
+.armLab :is(input, select, textarea) {
+  background: #0b131e;
+  color: #e9f0fc;
+  font: 13px var(--mono);
+  height: 36px;
+  border: 1px solid #303e50;
+  border-radius: 6px;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 9px;
+}
+.armLab select {
+  cursor: pointer;
+  font-family: inherit;
+}
+.armLab label {
+  display: grid;
+  gap: 6px;
+  color: #acbed0;
+  font-size: 13px;
+  min-width: 0;
+}
+.armLab input[type="range"] {
+  height: 18px;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+  accent-color: var(--o);
+}
+.armLab :is(input, select, textarea):focus-visible {
+  outline: 1px solid var(--o);
+  outline-offset: 1px;
+}
+.armLab [hidden] {
+  display: none !important;
+}
+.armHead {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: #111923;
+}
+.armHead .brand {
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.armHead .brand img {
+  width: 26px;
+  height: 26px;
+}
+.armHead .repoLink {
+  min-height: 32px;
+  font-size: 12px;
+  padding: 0 9px;
+  gap: 6px;
+  margin-left: 5px;
+}
+.armHeadName {
+  margin-left: 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  color: #bacbdd;
+  letter-spacing: 1px;
+}
+.armHead .armCut {
+  margin-left: auto;
+  border: none;
+}
+.armHead button:last-child {
+  border: none;
+  padding: 0 6px;
+}
+.armArea {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 64px;
+  min-width: 0;
+  min-height: 0;
+}
+.armStage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 47% 46%,
+    #1b2b40,
+    #101a28 53%,
+    #0a111c
+  );
+}
+.armCanvas,
+.armLabels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.armCanvas {
+  cursor: grab;
+}
+.armCanvas:active {
+  cursor: grabbing;
+}
+.armStage.picking .armCanvas {
+  cursor: crosshair;
+}
+.armStage.picking .armLabels {
+  visibility: hidden;
+}
+.armPick.on {
+  background: #372119;
+  color: #ffaf74;
+  border-color: #ff8445;
+}
+.armLabels {
+  pointer-events: none;
+  overflow: hidden;
+}
+.armLabels button,
+.armLabels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  font: 600 11px/1.2 var(--mono);
+  padding: 4px 7px;
+  color: #eaf2fc;
+  background: #101927db;
+  border: 1px solid #92abc059;
+  border-radius: 5px;
+  min-height: 0;
+  transition: none;
+  box-shadow: 0 1px 8px #0004;
+}
+.armLabels button {
+  pointer-events: auto;
+}
+.armLabels button.on {
+  color: #ff9f68;
+  border-color: #ff884daa;
+  background: #321d17eb;
+}
+.armLabels span {
+  color: #7df7e6;
+  border-color: #59dcc280;
+}
+.armChooser,
+.armViews,
+.armTools,
+.armGuide,
+.armCompass,
+.armNote {
+  position: absolute;
+}
+.armChooser {
+  top: 21px;
+  left: 23px;
+}
+.armChooser select {
+  height: 40px;
+  font-size: 16px;
+  font-weight: 700;
+  padding-right: 25px;
+  background: #101927eb;
+  border-color: #435269;
+  width: auto;
+  max-width: min(340px, 43vw);
+  text-overflow: ellipsis;
+}
+.armInfo {
+  display: block;
+  margin: 9px 2px;
+  font: 12px var(--mono);
+  color: #9eb4cc;
+  letter-spacing: 0.7px;
+}
+.armViews,
+.armTools {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #ffffff20;
+  background: #101927eb;
+  box-shadow: 0 5px 20px #0002;
+}
+.armViews {
+  right: 20px;
+  top: 21px;
+}
+.armTools {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 24px;
+}
+.armLab :is(.armViews, .armTools) button {
+  border: 0;
+  padding: 0 11px;
+  font-size: 13px;
+  min-height: 32px;
+  color: #acbdd2;
+}
+.armLab .armTools button {
+  min-height: 36px;
+}
+.armLab :is(.armViews, .armTools) button.on {
+  color: #ffa270;
+  background: #ff80451c;
+}
+.armLab .armTools button.on:not(:first-child) {
+  color: #cfdfef;
+  background: #283546;
+}
+.armCompass {
+  width: 74px;
+  height: 74px;
+  bottom: 14px;
+  right: 22px;
+  pointer-events: none;
+}
+.armGuide {
+  display: grid;
+  gap: 5px;
+  bottom: 23px;
+  left: 23px;
+  color: #9cb0c6;
+  font: 11px var(--mono);
+  pointer-events: none;
+}
+.armGuide span:last-child {
+  display: none;
+}
+.armPointCount {
+  color: #6cd7c4;
+}
+.armNote {
+  bottom: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+  font-size: 13px;
+  background: #202c3cf2;
+  border: 1px solid #45536c;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.armReadout {
+  display: flex;
+  gap: clamp(9px, 1.5vw, 27px);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(10px, 2vw, 30px);
+  border-top: 1px solid var(--line);
+  background: #111924;
+  font: 13px var(--mono);
+  color: var(--soft);
+}
+.armReadout strong {
+  color: #85eada;
+  letter-spacing: 1px;
+}
+.armReadout i {
+  font-style: normal;
+  margin-right: 7px;
+}
+.armReadout div:nth-child(2) i {
+  color: #ff927b;
+}
+.armReadout div:nth-child(3) i {
+  color: #79d8ae;
+}
+.armReadout div:nth-child(4) i {
+  color: #6ab6ff;
+}
+.armReadout b {
+  font-weight: 500;
+  color: #f1f5fc;
+}
+.armReadout button {
+  padding: 0;
+  width: 32px;
+  flex: none;
+}
+.armPanel {
+  background: var(--h);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.armTabs {
+  display: grid;
+  grid-template-columns: 1.15fr 0.8fr 1.25fr 0.75fr;
+  padding: 0 11px;
+  border-bottom: 1px solid var(--line);
+}
+.armTabs button {
+  height: 52px;
+  border: none;
+  border-radius: 0;
+  color: var(--soft);
+  padding: 0;
+  position: relative;
+  font-size: 14px;
+}
+.armTabs button.on {
+  color: var(--o);
+}
+.armTabs button.on:after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: var(--o);
+}
+.armBody {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3d4f66 transparent;
+  padding: 20px clamp(14px, 1.45vw, 24px);
+}
+.armLab h3,
+.armLab h4 {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 650;
+  margin: 0;
+}
+.armLab h4 {
+  font-size: 14px;
+  margin: 20px 0 10px;
+}
+.armLab p {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--soft);
+  margin: 13px 0 0;
+}
+.armLab .armLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.armBody .armLine select {
+  width: auto;
+}
+.armLab .armPlay {
+  font-size: 12px;
+  min-height: 30px;
+  color: #ffc09f;
+}
+.armJog {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.armJog > div {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px 74px 18px 23px;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 9px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: #17212f;
+}
+.armJog > div.current {
+  border-color: #ff905359;
+  background: #261f1ed4;
+}
+.armJog > div > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.armJog button {
+  min-height: 27px;
+  padding: 0;
+  border: none;
+}
+.armJog .armId {
+  background: #293748;
+  color: #d0e1f6;
+  font: 13px var(--mono);
+}
+.armJog .current .armId {
+  color: #ffa274;
+  background: #4c3023;
+}
+.armJog label {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 23px;
+}
+.armJog label small {
+  min-width: 32px;
+  font: 11px var(--mono);
+  white-space: nowrap;
+}
+.armJog label small:last-child {
+  text-align: right;
+}
+.armJog small,
+.armJog em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--soft);
+}
+.armJog input[type="number"] {
+  height: 29px;
+  text-align: right;
+  padding: 1px 5px;
+  font-size: 13px;
+  appearance: textfield;
+}
+.armJog input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.armFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 64px;
+  padding: 0 18px;
+  border-top: 1px solid var(--line);
+}
+.armFoot button {
+  padding: 0 10px;
+}
+.armFoot .armSave {
+  margin-right: auto;
+  font-size: 12px;
+  color: #a6b5c6;
+}
+.armChain,
+.armInputs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+.armChain button {
+  padding: 0;
+  width: 32px;
+  flex: none;
+}
+.armChain select {
+  flex: 1;
+}
+.armInputs > * {
+  flex: 1;
+}
+.armInputs:has([data-order]) select:first-child {
+  flex: 1.6;
+}
+.armEditForm,
+.armTCP,
+.armSolve {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.armLegend {
+  font-size: 13px;
+  color: #dde6f1;
+  margin: 16px 0 -3px;
+}
+.armErr {
+  color: #ffa97d;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.armErr:empty {
+  display: none;
+}
+.armSolve .armLine,
+.armDialog .armLine:last-of-type {
+  margin-top: 16px;
+}
+.armSolveInfo {
+  font: 13px/1.8 var(--mono);
+  color: #90e9d4;
+  margin-top: 13px;
+}
+.armMatrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px 4px;
+  padding: 12px 6px;
+  border-inline: 1px solid #596a7e;
+  color: #e7f0fa;
+  text-align: right;
+  font: 12px var(--mono);
+  overflow: auto;
+  background: #0b131e;
+}
+.armGradient {
+  height: 6px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #5565ed, #2eaad9, #5affc5);
+  margin-top: 20px;
+}
+.armRange,
+.armStats {
+  font: 12px var(--mono);
+  color: #a0b6cf;
+}
+.armStats {
+  border-block: 1px solid var(--line);
+  margin: 15px 0;
+  padding: 9px 0;
+}
+.armStats div {
+  display: grid;
+  grid-template-columns: 0.74fr repeat(3, 1fr);
+  gap: 4px;
+  text-align: right;
+  padding: 7px 0;
+}
+.armStats div > *:first-child {
+  text-align: left;
+}
+.armStats span {
+  font-size: 13px;
+  color: #e7effa;
+}
+.armLab .armSlider,
+.armLab .armSlice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  min-height: 40px;
+  margin-top: 9px;
+}
+.armSlice input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--o);
+}
+.armDialog {
+  color: #f1f5fc;
+  background: #151e2b;
+  border: 1px solid #415065;
+  border-radius: 15px;
+  width: min(560px, 94vw);
+  padding: 22px;
+  max-height: 90dvh;
+  box-shadow: 0 25px 125px #0008;
+  overflow-y: auto;
+}
+.armDialog::backdrop {
+  background: #040913b8;
+  backdrop-filter: blur(6px);
+}
+.armDialog textarea {
+  margin: 14px 0 10px;
+  display: block;
+  resize: vertical;
+  height: 185px;
+  line-height: 1.65;
+}
+.armDialog .armFile {
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px dashed #597085;
+  border-radius: 8px;
+  margin-top: 15px;
+  min-height: 52px;
+  background: #152434;
+}
+.armFile input {
+  position: absolute;
+  opacity: 0;
+  width: 1px !important;
+  height: 1px !important;
+}
+.armFile:focus-within {
+  outline: 1px solid var(--o);
+}
+.armDialog .armFiles {
+  margin: 4px 0 12px;
+  font-size: 12px;
+}
+.armDownloads {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.armDownloads button {
+  justify-content: flex-start;
+  min-height: 44px;
+}
+.armDialog .armTip {
+  margin-bottom: 13px;
+}
+@media (max-width: 1170px) {
+  .armReadout {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .armReadout div {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .armReadout b {
+    grid-row: 2;
+  }
+  .armReadout i {
+    grid-column: 1/-1;
+  }
+  .armGuide {
+    bottom: 78px;
+    left: 14px;
+  }
+  .armCompass {
+    right: 8px;
+    bottom: 65px;
+  }
+  .armTools {
+    bottom: 14px;
+  }
+}
+@media (max-width: 1030px) {
+  .armHeadName {
+    display: none;
+  }
+  .armViews {
+    right: 12px;
+    top: 14px;
+  }
+  .armChooser {
+    left: 12px;
+    top: 14px;
+  }
+  .armChooser select {
+    max-width: 218px;
+    font-size: 14px;
+  }
+  .armLab .armViews button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .armHead {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 900px) {
+  .armLab {
+    grid-template-columns: 100%;
+    grid-template-rows: 52px minmax(0, 44dvh) minmax(0, 1fr);
+  }
+  .armHead {
+    gap: 6px;
+  }
+  .armHead .brand {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .armHead .brand img {
+    width: 22px;
+    height: 22px;
+  }
+  .armHead .repoLink {
+    padding: 0 6px;
+    gap: 4px;
+    margin: 0;
+  }
+  .armHead .repoLink > span,
+  .armHead .repoLink > svg:last-child {
+    display: none;
+  }
+  .armArea {
+    grid-template-rows: minmax(0, 1fr) 43px;
+  }
+  .armReadout {
+    padding: 0 12px;
+  }
+  .armReadout div {
+    display: block;
+  }
+  .armPanel {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .armTabs button {
+    height: 42px;
+    font-size: 13px;
+  }
+  .armBody {
+    padding: 12px 18px;
+  }
+  .armFoot {
+    min-height: 46px;
+  }
+  .armJog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .armChooser select {
+    height: 32px;
+  }
+  .armInfo {
+    display: none;
+  }
+  .armLab .armViews button,
+  .armLab .armTools button {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .armViews,
+  .armTools {
+    padding: 2px;
+  }
+  .armGuide {
+    bottom: 10px;
+    gap: 0;
+  }
+  .armScale {
+    display: none;
+  }
+  .armCompass {
+    width: 52px;
+    height: 52px;
+    bottom: 4px;
+  }
+  .armTools {
+    bottom: 8px;
+  }
+  .armLabels button,
+  .armLabels span {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+}
+@media (max-width: 680px) {
+  .armJog {
+    grid-template-columns: 1fr;
+  }
+  .armHead {
+    padding: 0 9px;
+  }
+  .armHead button,
+  .armHead .armCut {
+    padding: 0 7px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .armHead .repoLink > svg:first-child {
+    display: none;
+  }
+  .armHead .armCut span {
+    display: none;
+  }
+  .armReadout div {
+    display: grid;
+    font-size: 10px;
+  }
+  .armReadout i {
+    margin-right: 0;
+  }
+  .armReadout {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .armReadout strong {
+    font-size: 11px;
+  }
+  .armReadout button {
+    width: 27px;
+    min-height: 26px;
+  }
+  .armLab .armTools button span,
+  .armGuide {
+    display: none;
+  }
+  .armLab .armTools button:first-child span {
+    display: block;
+  }
+  .armChooser {
+    top: 9px;
+    left: 8px;
+  }
+  .armChooser select {
+    width: 36vw;
+    font-size: 12px;
+    padding: 3px;
+  }
+  .armViews {
+    top: 8px;
+    right: 7px;
+  }
+  .armLab .armViews button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .armStage .armNote {
+    bottom: 46px;
+    font-size: 11px;
+  }
+  .armBody {
+    padding: 10px 13px;
+  }
+  .armDialog {
+    padding: 13px;
+  }
+}
+@media (max-width: 470px) {
+  .armHead .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .armHead {
+    gap: 5px;
+  }
+  .armHead .repoLink {
+    font-size: 12px;
+  }
+  .armHead .armCut {
+    padding: 0 3px;
+  }
+  .armHead button:last-child {
+    padding: 0 2px;
+  }
+  .armReadout strong {
+    display: none;
+  }
+  .armReadout button {
+    display: none;
+  }
+  .armReadout {
+    overflow: auto;
+  }
+  .armReadout div {
+    white-space: nowrap;
+  }
+  .armReadout b {
+    font-size: 10px;
+  }
+  .armLab .armViews button {
+    padding: 0 4px;
+  }
+}
+@media (max-height: 570px) and (max-width: 900px) and (orientation: landscape) {
+  .armLab {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    grid-template-rows: 45px minmax(0, 1fr);
+  }
+  .armHead {
+    grid-column: 1/-1;
+  }
+  .armViews {
+    top: 50px;
+  }
+  .armGuide,
+  .armTools button span,
+  .armReadout strong {
+    display: none;
+  }
+  .armJog {
+    grid-template-columns: 1fr;
+  }
+  .armReadout {
+    overflow: auto;
+  }
+}
