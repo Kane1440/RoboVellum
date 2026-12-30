@@ -5943,6 +5943,12 @@ body:not(.operating) #main.stack {
 .armBody .armLine select {
   width: auto;
 }
+.armBody .armLine select[data-speed] {
+  margin-left: auto;
+  height: 30px;
+  font-size: 12px;
+  padding: 0 5px;
+}
 .armLab .armPlay {
   font-size: 12px;
   min-height: 30px;
