@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, Euler, MathUtils } from "three";
+import { Matrix4, Vector3, Quaternion, Euler, MathUtils } from "three";
 
 export const rad = Math.PI / 180;
 export const clamp = MathUtils.clamp;
@@ -140,8 +140,12 @@ export function frame(xyz, rpy) {
     .setPosition(...xyz);
 }
 export function angles(M) {
-  const e = new Euler().setFromRotationMatrix(M, "ZYX");
-  return [e.x / rad, e.y / rad, e.z / rad];
+  const a = M.elements,
+    cp = Math.hypot(a[0], a[1]);
+  // Choose roll=0 at the ZYX singularity. Away from it, preserve small pitch offsets.
+  const roll = cp < 1e-10 ? 0 : Math.atan2(a[6], a[10]);
+  const yaw = cp < 1e-10 ? Math.atan2(-a[4], a[5]) : Math.atan2(a[1], a[0]);
+  return [roll / rad, Math.atan2(-a[2], cp) / rad, yaw / rad];
 }
 // All representations become: fixed transform · motion(axis,q) · fixed transform.
 // Standard DH: Rz(theta) Tz(d) Tx(a) Rx(alpha). Craig MDH moves Tx/Rx first.
@@ -265,40 +269,147 @@ export function sampler(model, count) {
   };
 }
 
-// Damped least squares on translation only. Normalize prismatic steps by reach.
-export function inverse(model, target) {
+export function unitQuaternion(xyzw) {
+  if (xyzw.length !== 4 || !xyzw.every(Number.isFinite))
+    throw Error("四元数需要四个有效分量。");
+  const norm = Math.hypot(...xyzw);
+  if (!Number.isFinite(norm) || norm < 1e-12)
+    throw Error("四元数长度不能为零，请检查 X、Y、Z、W。");
+  return new Quaternion(...xyzw.map((v) => v / norm));
+}
+export const orientation = (m) =>
+  new Quaternion().setFromRotationMatrix(m).normalize().toArray();
+export const rotationMatrix = (xyzw) =>
+  identity().makeRotationFromQuaternion(unitQuaternion(xyzw));
+
+export function fromRotationVector(xyz) {
+  const axis = new Vector3(...xyz),
+    angle = axis.length();
+  return angle
+    ? new Quaternion().setFromAxisAngle(axis.normalize(), angle).toArray()
+    : [0, 0, 0, 1];
+}
+
+// Principal SO(3) logarithm. Antipodal unit quaternions describe the same rotation.
+function logRotation(q) {
+  const v = new Vector3(q.x, q.y, q.z),
+    s = v.length();
+  if (s < 1e-14) return v.set(0, 0, 0);
+  const flip = q.w < 0 || (q.w === 0 && (q.x || q.y || q.z) < 0);
+  return v.multiplyScalar(((flip ? -2 : 2) * Math.atan2(s, Math.abs(q.w))) / s);
+}
+export const rotationVector = (xyzw) =>
+  logRotation(unitQuaternion(xyzw)).toArray();
+
+const dot = (u, v) => u.reduce((a, x, i) => a + x * v[i], 0);
+// Solve (J Jᵀ + λ² I)u = e via Cholesky in task space (3 or 6 rows).
+function dampedStep(columns, e, damping) {
+  const n = e.length;
+  const a = Array.from({ length: n }, () => new Float64Array(n));
+  const u = e.slice();
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j <= i; j++) {
+      let x = i === j ? damping * damping : 0;
+      for (const c of columns) x += c[i] * c[j];
+      for (let k = 0; k < j; k++) x -= a[i][k] * a[j][k];
+      a[i][j] = i === j ? Math.sqrt(x) : x / a[j][j];
+    }
+    for (let j = 0; j < i; j++) u[i] -= a[i][j] * u[j];
+    u[i] /= a[i][i];
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = i + 1; j < n; j++) u[i] -= a[j][i] * u[j];
+    u[i] /= a[i][i];
+  }
+  return columns.map((c) => dot(c, u));
+}
+
+export const positionTolerance = 0.1; // millimetres
+export const angleTolerance = 0.1; // degrees
+
+// XYZ in mm, optional target orientation as [x,y,z,w] in the base frame.
+export function inverse(model, target, xyzw = null) {
   const fk = compile(model),
     goal = new Vector3(...target),
     L = reach(model);
-  let best = { q: values(model), error: Infinity };
-  for (let attempt = 0; attempt < 9; attempt++) {
-    const q = attempt ? sampleQ(fk.steps, attempt, []) : values(model);
+  const desired = xyzw == null ? null : unitQuaternion(xyzw);
+  const start = values(model),
+    weight = 0.35;
+  function residual(m) {
+    const p = position(m),
+      dp = goal.clone().sub(p);
+    const error = dp.length(),
+      e = dp.multiplyScalar(1 / L).toArray();
+    let angleError = 0;
+    if (desired) {
+      const current = new Quaternion().setFromRotationMatrix(m).normalize();
+      // Spatial error matches the world-space axes in the geometric Jacobian.
+      const dr = logRotation(desired.clone().multiply(current.invert()));
+      angleError = dr.length() / rad;
+      e.push(...dr.multiplyScalar(weight).toArray());
+    }
+    const ok = error <= positionTolerance && angleError <= angleTolerance;
+    return { p, e, error, angleError, ok, cost: dot(e, e) };
+  }
+  let best = null;
+  for (let attempt = 0; attempt < (desired ? 48 : 9); attempt++) {
+    const q = attempt ? sampleQ(fk.steps, attempt, []) : start.slice();
     let damping = 0.02;
-    for (let n = 0; n < 110; n++) {
-      const trace = [],
-        p = position(fk.evaluate(q, trace)),
-        e = goal.clone().sub(p);
-      const error = e.length();
-      if (error < best.error) best = { q: q.slice(), error };
-      if (error < 0.05) return best;
+    for (let n = 0; n < 100; n++) {
+      const trace = [];
+      const { p, e, error, angleError, ok, cost } = residual(
+        fk.evaluate(q, trace),
+      );
+      if (!best || (ok && !best.ok) || (ok === best.ok && cost < best.cost)) {
+        const solution = q.map((v, i) => {
+          const s = fk.steps[i];
+          if (s.kind !== "R") return v;
+          const nearest = clamp(
+            Math.round((start[i] - v) / 360),
+            Math.ceil((s.lo - v) / 360),
+            Math.floor((s.hi - v) / 360),
+          );
+          return v + 360 * nearest;
+        });
+        best = { q: solution, error, angleError, ok, cost };
+      }
+      if (error < 0.001 && angleError < 0.001) return best;
       const jac = trace.map(({ pivot, axis }, i) => {
         const s = fk.steps[i];
-        if (s.kind === "F" || s.lo === s.hi) return new Vector3();
-        return s.kind === "P"
-          ? axis.multiplyScalar(L)
-          : axis.cross(p.clone().sub(position(pivot)));
+        if (s.kind === "F" || s.hi === s.lo) return Array(e.length).fill(0);
+        const linear =
+          s.kind === "P"
+            ? axis
+            : axis
+                .clone()
+                .cross(p.clone().sub(position(pivot)))
+                .multiplyScalar(1 / L);
+        const c = linear.toArray();
+        if (desired)
+          c.push(
+            ...(s.kind === "R"
+              ? axis.multiplyScalar(weight).toArray()
+              : [0, 0, 0]),
+          );
+        return c;
       });
-      const gram = identity(),
-        a = gram.elements;
-      a[0] = a[5] = a[10] = (damping * L) ** 2;
-      for (const v of jac) {
-        const c = v.toArray();
-        for (let i = 0; i < 3; i++)
-          for (let k = 0; k < 3; k++) a[4 * i + k] += c[i] * c[k];
+      // If an axis at a hard stop points out of range, solve again on the remaining axes.
+      let delta;
+      for (let pass = 0; pass <= jac.length; pass++) {
+        delta = dampedStep(jac, e, damping);
+        let blocked = false;
+        delta.forEach((v, i) => {
+          const s = fk.steps[i];
+          if ((q[i] <= s.lo && v < 0) || (q[i] >= s.hi && v > 0)) {
+            jac[i].fill(0);
+            blocked = true;
+          }
+        });
+        if (!blocked) break;
       }
-      const u = e.applyMatrix4(gram.invert());
-      const delta = jac.map((v) => v.dot(u));
-      const gain = Math.min(1, 0.4 / Math.max(...delta.map(Math.abs), 1e-10));
+      const peak = Math.max(0, ...delta.map(Math.abs));
+      if (peak < 1e-12) break;
+      const gain = Math.min(1, 0.45 / peak);
       const next = q.map((x, i) => {
         const s = fk.steps[i];
         return s.kind === "F"
@@ -309,11 +420,12 @@ export function inverse(model, target) {
               s.hi,
             );
       });
-      if (position(fk.evaluate(next)).distanceTo(goal) < error) {
+      if (residual(fk.evaluate(next)).cost < cost) {
         q.splice(0, q.length, ...next);
-        damping = Math.max(0.00005, damping * 0.7);
+        damping = Math.max(0.00001, damping * 0.65);
       } else if ((damping *= 3) > 4) break;
     }
+    if (best.ok) break;
   }
   return best;
 }
