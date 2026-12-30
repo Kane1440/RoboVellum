@@ -108,7 +108,7 @@ const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 try {
   p.setDefaultTimeout(18000);
-  await p.goto((process.env.URL || "http://127.0.0.1:4176/") + "#/robots");
+  await p.goto((process.env.URL || "http://127.0.0.1:4176/") + "#/robots/lab");
   await p.waitForSelector(".fleetCard");
   assert.equal(await p.locator(".fleetCard").count(), ids.length);
   const query = p.locator(".fleetSearch input");

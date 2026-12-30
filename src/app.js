@@ -103,6 +103,7 @@ function contents() {
   const sections = [
     ["paths", "技术栈总览", "Layers"],
     ["robots", "机器人图鉴", "Boxes"],
+    ["robots/lab", "平台实验", "FlaskConical"],
     ["cases", "工程案例", "Terminal"],
     ["bench", "三维工作台", "Box"],
     ["projects", "项目实战", "Route"],
@@ -322,7 +323,7 @@ function about() {
       "关于 RoboVellum",
       "面向机器人工程师的中文百科，围绕一个个可以动手的工程问题展开。",
     ) +
-    `<article class="paper"><h2>如何使用</h2><p>从技术栈选择方向，在机器人图鉴里按平台调试模型，或在「更多目录」里选择「项目实战」。上方模型标出应用位置，下方实验独立计算。每篇都有简化模型、参数扫描、算例和延伸阅读。收藏和学习进度只保存在本浏览器中，清除站点数据会重置记录。</p><h2>访问统计</h2><p>在线版使用 Umami 统计页面浏览、来源网站和 GitHub Star 按钮点击。侧栏的累计浏览量由 CounterAPI 单独计数，浏览器向它发送请求时不附带页面路径和来源。统计服务可见网络请求的 IP 地址。本站不上传搜索词、收藏或完成进度。浏览器启用「不跟踪」或全局隐私控制时不加载统计脚本。离线版不发送统计数据。</p><h2>适用范围</h2><p>机械臂与各部件均为原创教学模型。剖面独立展示各机构的典型构造，不对应特定厂商的装配图。齿形、尺寸与运行速度经过简化。动画采用演示时间，实验中的理想条件和数值不能替代实际测试、设备手册与安全验证。知识图谱展示领域归属，学习路线提供推荐顺序。</p><h2>参考与延伸</h2><p>以下是进一步学习的公开教材与文档。本站示例、图形和模拟由项目独立实现。</p>
+    `<article class="paper"><h2>如何使用</h2><p>从技术栈选择方向，在机器人图鉴里搜索型号和预览关节树，或在「更多目录」里选择「项目实战」。上方模型标出应用位置，下方实验独立计算。每篇都有简化模型、参数扫描、算例和延伸阅读。收藏和学习进度只保存在本浏览器中，清除站点数据会重置记录。</p><h2>访问统计</h2><p>在线版使用 Umami 统计页面浏览、来源网站和 GitHub Star 按钮点击。侧栏的累计浏览量由 CounterAPI 单独计数，浏览器向它发送请求时不附带页面路径和来源。统计服务可见网络请求的 IP 地址。本站不上传搜索词、收藏或完成进度。浏览器启用「不跟踪」或全局隐私控制时不加载统计脚本。离线版不发送统计数据。在线图鉴从 GitHub 加载缩略图，GitHub 可见相应资源请求和 IP 地址。</p><h2>适用范围</h2><p>图鉴根据上游模型文件展示运动学结构，模型与缩略图的权利归各自作者。平台实验使用简化教学模型。剖面独立展示各机构的典型构造，不对应特定厂商的装配图。齿形、尺寸与运行速度经过简化。动画采用演示时间，实验中的理想条件和数值不能替代实际测试、设备手册与安全验证。知识图谱展示领域归属，学习路线提供推荐顺序。</p><h2>参考与延伸</h2><p>以下是进一步学习的公开教材与文档。本站示例、图形和模拟由项目独立实现。</p>
  <a class="ref" href="https://mechanics.ju.se/MachineElements/planetary-gears.html" target="_blank" rel="noopener">Jönköping University · 行星齿轮传动 ${I("ArrowUpRight", 16)}</a>
  <a class="ref" href="https://www.mdpi.com/1996-1073/15/7/2396" target="_blank" rel="noopener">Energies · 滚动轴承保持架运动 ${I("ArrowUpRight", 16)}</a>
  ${Object.values(sources)
@@ -540,6 +541,17 @@ function resetSwitch() {
     ),
   );
 }
+function mountCatalog(id) {
+  let active = true;
+  import("./catalog/gallery.js").then(({ mount }) => {
+    if (active) mount(root, id, I);
+  }).catch((err) => {
+    console.warn(err);
+    if (active) root.textContent = "图鉴加载失败，请刷新重试。";
+  });
+  return () => { active = false; };
+}
+
 function mountArm() {
   let active = true, cleanup;
   import("./arm/workspace.js").then(({ layout, mount }) => {
@@ -595,9 +607,13 @@ function route() {
       page = robots[id].name;
       type = "course platform";
       html = platformPage(id, I);
-    } else {
+    } else if (id === "lab" || /^\d+$/.test(id)) {
       type = "wrap page fleet";
-      html = gallery(I, id);
+      html = gallery(I, id === "lab" ? r : id);
+      page = "平台实验";
+    } else {
+      type = "wrap page catalog";
+      html = '<p role="status">正在加载机器人图鉴…</p>';
       page = "机器人图鉴";
     }
   } else if (key === "library" && id !== "" && Array.isArray(fields[id])) {
@@ -606,7 +622,7 @@ function route() {
   } else if (key === "library") {
     html =
       `<div class="wrap">${title("KNOWLEDGE BASE", "知识库", "浏览全部技术方向，或按名称和关键词搜索。", '<button class="button light" data-cmd="search">' + I("Search") + " 搜索知识点</button>")}</div>` +
-      `<div class="wrap"><a href="#/robots" class="fleetJump">${I("Boxes", 18)}机器人图鉴 · ${Object.keys(robots).length} 款平台 ${I("ArrowRight", 16)}</a></div>` +
+      `<div class="wrap"><a href="#/robots" class="fleetJump">${I("Boxes", 18)}机器人图鉴 · ${MODEL_COUNT} 个模型条目 ${I("ArrowRight", 16)}</a></div>` +
       catalog();
     type = "library";
   } else if (key === "cases") {
@@ -651,6 +667,7 @@ function route() {
     (page && key ? page + " · " : "") +
     "RoboVellum";
   window.scrollTo(0, 0);
+  if (type === "wrap page catalog") endPage = mountCatalog(id);
   if (type === "wrap page fleet") bindGallery(root);
   if (key === "robots") {
     const active = document.querySelector(".robotMenu [aria-current]");
@@ -733,6 +750,11 @@ function search() {
   modal.classList.remove("directory");
   modal.innerHTML = `<div class="query">${I("Search", 23)}<input type="search" aria-label="搜索知识点" placeholder="搜索名称、英文缩写或原理…" autocomplete="off">${iconButton("close", "X", "关闭搜索")}</div><div id="matches"></div>`;
   const input = $("input", modal);
+  let catalog;
+  import("./catalog/index.js").then((module) => {
+    catalog = module;
+    if (input.isConnected && input.value) match();
+  }).catch(() => {});
   function match() {
     let q = input.value.trim().toLowerCase(),
       result = q
@@ -777,12 +799,14 @@ function search() {
     const found = q
       ? Object.entries(robots).filter(([key]) => matchesRobot(key, q))
       : [];
+    const models = q && catalog ? catalog.search(q).slice(0, 12) : [];
     $("#matches").innerHTML =
-      `<small>${q ? result.length + found.length + " 个结果" : "热门知识点"}</small>` +
+      `<small>${q ? "显示 " + (result.length + found.length + models.length) + " 个结果" : "热门知识点"}</small>` +
+      models.map(m => `<a href="#/robots/${m.id}">${I("Boxes",17)}<b>${catalog.esc(m.maker+" "+m.name)}</b><span>机器人图鉴</span>${I("ArrowUpRight",16)}</a>`).join("") +
       found
         .map(
           ([key, r]) =>
-            `<a href="#/robots/${key}">${I("Boxes", 17)}<b>${r.name}</b><span>机器人图鉴</span>${I("ArrowUpRight", 16)}</a>`,
+            `<a href="#/robots/${key}">${I("Boxes", 17)}<b>${r.name}</b><span>平台实验</span>${I("ArrowUpRight", 16)}</a>`,
         )
         .join("") +
       result
@@ -791,7 +815,7 @@ function search() {
             `<a href="#/read/${t.id}">${I("BookOpen", 17)}<b>${t.name}</b><span>${fields[t.cat][0]}</span>${I("ArrowUpRight", 16)}</a>`,
         )
         .join("") +
-      (!result.length && !found.length
+      (!result.length && !found.length && !models.length
         ? "<p>试试「电机」「PID」或「导航」</p>"
         : "");
   }

@@ -62,9 +62,9 @@ export function bindGallery(root) {
 export function gallery(I, filter) {
   const selected = groups[Number(filter || "-1")];
   const link = (name, index) =>
-    `<a class="${selected === groups[index] ? "on" : ""}" href="#/robots${index >= 0 ? "/" + index : ""}">${name}</a>`;
+    `<a class="${selected === groups[index] ? "on" : ""}" href="#/robots/lab${index >= 0 ? "/" + index : ""}">${name}</a>`;
   const visible = entries.filter(([, b]) => !selected || selected === b.group);
-  return `<div class="fleetBar"><div class="fleetTitle"><div class="eyeline">ROBOTICS　/　PLATFORMS</div><h1>机器人图鉴 <span class="fleetCount" role="status">${visible.length} 款</span></h1></div>
+  return `<div class="fleetBar"><div class="fleetTitle"><div class="eyeline">ROBOTICS　/　PLATFORMS</div><h1>平台实验 <span class="fleetCount" role="status">${visible.length} 款</span></h1></div>
  <label class="fleetSearch">${I("Search", 17)}<input type="search" aria-label="搜索当前分类的机型、部件或任务" placeholder="搜索机型、部件或任务"></label></div>
  <div class="filters">${link("全部平台", -1)}${groups.map(link).join("")}</div>
  <div class="fleetGrid">${visible
@@ -88,7 +88,7 @@ export function platformPage(id, I) {
   const [overview, peer, tradeoff] = selection[id];
   const label = id === "six" ? "关节控制" : "模型参数";
   return `<div class="reader"><div class="lessonHead"><a href="#/robots">机器人图鉴</a>${I("ChevronRight", 14)}<b>${bot.name}</b>
- <div>${id === "six" ? `<a href="#/bench/inspect">部件剖面　${I("Boxes", 17)}</a>` : `<a href="#/robots">全部平台　${I("Grid2X2", 17)}</a>`}</div></div>
+ <div>${id === "six" ? `<a href="#/bench/inspect">部件剖面　${I("Boxes", 17)}</a>` : `<a href="#/robots/lab">全部平台　${I("Grid2X2", 17)}</a>`}</div></div>
  <div class="rig">${previewHTML(null, I, id)}
  <aside class="partInfo" aria-live="polite" hidden><div></div><button aria-label="关闭部件说明">${I("X", 18)}</button></aside>
  <section class="dial"><div class="dialHead"><b>${label}</b><button data-home>${I("RotateCcw", 15)} 重置</button></div>

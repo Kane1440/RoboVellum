@@ -21,6 +21,7 @@ const icons =
   "Tag Mouse Orbit Rotate3d Crosshair Scan Terminal Cog Cpu Activity ScanLine BrainCircuit Copy Download Search Bookmark ArrowUpRight ArrowRight ArrowLeft ChevronRight ChevronLeft ChevronDown X Play Pause RotateCcw Expand Boxes Menu Check Home Layers BookOpen Route Grid2X2 Rows3 Plus Minus Box FlaskConical Map Network Target Lightbulb Link RefreshCw ListFilter SlidersHorizontal CircleCheck Share2 Maximize Minimize MousePointer2 Move3d Command Compass Star Eye Undo2 Redo2 FileUp FileDown Axis3d Waypoints Settings2 Tags Trash2 ChevronUp Wrench FileJson".split(
     " ",
   );
+const MODEL_COUNT = String(JSON.parse(await readFile("src/catalog/models.json", "utf8")).length);
 const dir = "docs/assets/";
 const loader = { ".urdf": "text", ".csv": "text" };
 for (let f of await readdir(dir)) if (f.endsWith(".js")) await unlink(dir + f);
@@ -34,14 +35,15 @@ await build({
   chunkNames: "[name]-[hash]",
   minify: true,
   define: {
-    CASE_SOURCE,
+    CASE_SOURCE, MODEL_COUNT,
     ICONS: JSON.stringify(Object.fromEntries(icons.map((i) => [i, lucide[i]]))),
   },
 });
 const stylesheet =
   (await readFile("src/style.css", "utf8")) +
   "\n" +
-  (await readFile("src/arm/style.css", "utf8"));
+  (await readFile("src/arm/style.css", "utf8")) + "\n" +
+  (await readFile("src/catalog/style.css", "utf8"));
 await writeFile(dir + "site.css", stylesheet);
 
 // Pages caches static assets. Change their URLs only when the bundles change.
@@ -127,7 +129,7 @@ if (process.argv.includes("--offline")) {
     minify: true,
     write: false,
     define: {
-      CASE_SOURCE,
+      CASE_SOURCE, MODEL_COUNT,
       ICONS: JSON.stringify(
         Object.fromEntries(icons.map((i) => [i, lucide[i]])),
       ),
@@ -143,6 +145,7 @@ if (process.argv.includes("--offline")) {
     "arm.webp",
     "rv-replay.zip",
     "notices.txt",
+    "catalog-credits.txt",
     "Noto-OFL.txt",
   ])
     source = source.replaceAll("./assets/" + file, await data(file));

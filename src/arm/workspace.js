@@ -1,3 +1,4 @@
+import { takeModel } from "../catalog/transfer.js";
 import {
   demoPath,
   jointPath,
@@ -891,7 +892,7 @@ export function mount(root, I) {
     if ($("[data-format]").value !== "xml" || !area.value.trim()) return;
     try {
       const robot = readRobot(area.value);
-      tip ??= robot.tips[0];
+      tip ??= robot.tips.find((link) => robot.ancestors(link).length <= limit) || robot.tips[0];
       const parents = robot.ancestors(tip);
       dest.innerHTML = `<div class="armInputs"><label>基座连杆<select data-base>${options(
         parents.map((t) => [t, t]),
@@ -1306,6 +1307,14 @@ export function mount(root, I) {
   });
   rebuild();
   updateHistory();
+  const catalogXML = takeModel();
+  if (catalogXML) {
+    importDialog();
+    $("[data-format]").value = "xml";
+    $(".armDialog textarea").value = catalogXML;
+    $(".armFiles").textContent = "机器人图鉴 · 简化运动链，不含网格与联动";
+    formatUI();
+  }
   sceneModule
     .then(({ mountScene }) => {
       if (!alive) return;

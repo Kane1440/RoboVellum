@@ -53,7 +53,7 @@ export function stackHome(I, done, last) {
   return `<div class="atlas">
  <div class="atlasHead"><div><div class="eyeline">ROBOTICS &nbsp; / &nbsp; FULL STACK</div>
  <h1>机器人工程技术栈</h1></div>
- <div class="atlasMeta">${byId[last] ? `<a href="#/read/${last}">${I("Play", 14)} 继续学习 · ${byId[last].name}</a>` : ""}<span>8 个方向　/　<a href="#/cases">${Object.keys(byId).length} 个工程案例 ↗</a>　/　<a href="#/robots">${Object.keys(robots).length} 款机器人 ↗</a></span></div></div>
+ <div class="atlasMeta">${byId[last] ? `<a href="#/read/${last}">${I("Play", 14)} 继续学习 · ${byId[last].name}</a>` : ""}<span>8 个方向　/　<a href="#/cases">${Object.keys(byId).length} 个工程案例 ↗</a>　/　<a href="#/robots">${MODEL_COUNT} 个机器人模型 ↗</a></span></div></div>
  <div class="strata">${order
    .map((i) => {
      const [name, desc, icon, color] = layers[i],
@@ -72,8 +72,9 @@ export function rail({ I, brand, repoLink, tab, slug, course, done }) {
   const cat = t?.cat;
   const group =
     course || (t && { name: fields[cat][0], ids: fields[cat].slice(3) });
+  const lab = tab === "robots" && (slug === "lab" || Object.hasOwn(robots, slug) || /^\d+$/.test(slug));
   const body =
-    tab === "robots"
+    lab
       ? `<div class="railList robotMenu">${Object.entries(robots)
           .map(
             ([id, r], i, all) =>
@@ -90,8 +91,9 @@ export function rail({ I, brand, repoLink, tab, slug, course, done }) {
  <div class="railInner"><button class="searchBtn" data-cmd="search">${I("Search", 16)} 搜索知识点 <kbd>⌘ K</kbd></button>
  <nav class="railLinks" aria-label="主导航">
  ${link("paths", "技术栈总览", "Layers", home)}
- ${link("robots", "机器人图鉴", "Boxes", tab === "robots" && !robots[slug])}
- ${t || tab === "robots" ? "" : link("bench", "三维工作台", "Box") + link("labs", "交互实验室", "FlaskConical", tab === "labs" || tab === "cases")}
+ ${link("robots", "机器人图鉴", "Boxes", tab === "robots" && !lab)}
+ ${t || lab ? "" : link("bench", "三维工作台", "Box") + link("labs", "交互实验室", "FlaskConical", tab === "labs" || tab === "cases")}
+ ${tab === "robots" ? link("robots/lab", "平台实验", "FlaskConical", lab) : ""}
  </nav>${body}
  <div class="railFoot">${t ? link("bench", "三维工作台", "Box") : ""}${link("saved", "我的收藏", "Bookmark", tab === "saved")}<button data-cmd="contents">${I("Menu", 18)}更多目录</button>
  <div class="sitePV" data-pv hidden title="CounterAPI 累计浏览量，更新有延迟">${I("Eye", 16)}累计浏览 <b></b> PV</div></div></div>`;
