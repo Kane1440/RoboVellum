@@ -6476,3 +6476,133 @@ body:not(.operating) #main.stack {
     overflow: auto;
   }
 }
+
+.armSolve .armLegend:first-child {
+  margin-top: 0;
+}
+.armSolve textarea[name="transform"] {
+  height: 115px;
+  font: 12px/1.8 var(--mono);
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+}
+.armSolve .armQuatHeader {
+  font-size: 13px;
+  color: #dde6f1;
+}
+.armSolve .armQuatHeader select {
+  height: 30px;
+  font: 12px var(--mono);
+}
+.armInputs.armQuat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 6px;
+}
+.armSolve input[type="number"] {
+  appearance: textfield;
+  padding: 5px 6px;
+}
+.armSolve input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+.armSolveInfo.failed {
+  color: #ffb780;
+}
+.armLab .armLiveQuat {
+  font: 12px var(--mono);
+  margin-top: 6px;
+  cursor: text;
+  color: #8aebdb;
+}
+.armBody [data-ik-mode] {
+  max-width: 67%;
+  font-size: 13px;
+}
+
+.armGizmo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+}
+.armGizmo [data-grip] {
+  cursor: grab;
+  touch-action: none;
+}
+.armGizmo path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.armGizmo .gripHit {
+  stroke: transparent;
+  stroke-width: 15;
+  pointer-events: stroke;
+}
+.armGizmo .ringFront {
+  stroke-width: 2.7;
+}
+.armGizmo .ringRear {
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  opacity: 0.65;
+}
+.armGizmo .axisLine {
+  stroke-width: 3.3;
+}
+.armGizmo .axisHead {
+  fill: currentColor;
+  pointer-events: fill;
+}
+.armGizmo circle {
+  pointer-events: all;
+}
+.armGizmo [data-grip]:hover,
+.armGizmo [data-grip].active {
+  filter: drop-shadow(0 0 4px currentColor);
+  color: #fff !important;
+}
+.armStage.manipulating,
+.armStage.manipulating * {
+  cursor: grabbing;
+}
+.armStage.manipulating .armGizmo [data-grip]:not(.active) {
+  opacity: 0.57;
+}
+.armStage.ikFailed .armGizmo circle:last-child {
+  fill: #e63432;
+  stroke: #ffc4a3;
+}
+.armLab .gripOptions {
+  margin-top: 10px;
+}
+.gripOptions select {
+  font-size: 12px;
+  height: 30px;
+}
+.armLab p.gripHint {
+  margin-top: 4px;
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .armGizmo .gripHit {
+    stroke-width: 19;
+  }
+}
+
+.armStage.manipulating .armNote {
+  border-color: #48c6a580;
+  font: 12px var(--mono);
+  color: #8aebdb;
+}
+.armStage.manipulating.ikFailed .armNote {
+  border-color: #ff824e;
+  color: #ffb596;
+}
