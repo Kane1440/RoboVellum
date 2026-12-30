@@ -136,6 +136,7 @@ try {
   near(await tcp(), [0, 500, 0]);
   await act("tab:ik");
   await act("view:top");
+  await p.waitForSelector(".armStage:not(.reframing)");
   await act("pick");
   const rect = await p.locator(".armCanvas").boundingBox();
   await p.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -162,6 +163,7 @@ try {
   near(await tcp(), prev);
   await act("tab:space");
   await act("view:top");
+  await p.waitForSelector(".armStage:not(.reframing)");
   await p.mouse.click(
     rect.x + rect.width / 2 - rect.height * 0.2,
     rect.y + rect.height / 2,

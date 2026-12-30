@@ -1,3 +1,4 @@
+import { smooth, reducedMotion } from "./motion.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -277,9 +278,10 @@ export function mountScene(host, select, pick, pickXY) {
       ctx.fillText("XYZ"[i], 78 + x * 1.22, 78 + y * 1.22);
     }
   };
-  function draw() {
+  function draw(now) {
     request = 0;
     if (!alive) return;
+    if (flight) advanceCamera(now);
     hoop.quaternion.copy(cam.quaternion);
     render.render(scene, cam);
     gizmo();
@@ -340,7 +342,37 @@ export function mountScene(host, select, pick, pickXY) {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  function fit(view = dir, cloud = focusCloud) {
+  let flight = null,
+    framed = false;
+  function cancelFlight() {
+    flight = null;
+    host.classList.remove("reframing");
+  }
+  controls.addEventListener("start", cancelFlight);
+  function advanceCamera(now) {
+    const f = flight;
+    const t = reducedMotion() ? 1 : clamp((now - f.start) / 400, 0, 1);
+    const k = smooth(t);
+    const yaw = f.yaw + f.turn * k,
+      pitch = T.MathUtils.lerp(f.pitch, f.endPitch, k);
+    const radius = T.MathUtils.lerp(f.radius, f.endRadius, k);
+    controls.target.lerpVectors(f.from, f.center, k);
+    cam.position
+      .set(
+        Math.sin(yaw) * Math.cos(pitch),
+        -Math.cos(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+      )
+      .multiplyScalar(radius)
+      .add(controls.target);
+    // Fold manual orthographic zoom into the starting view before easing the scale.
+    cam.zoom = 1;
+    frustum = f.size * (f.endSize / f.size) ** k;
+    controls.update();
+    project();
+    if (t === 1) cancelFlight();
+  }
+  function fit(view = dir, cloud = focusCloud, bounds) {
     dir = view;
     focusCloud = cloud;
     const box = new T.Box3().expandByPoint(new V());
@@ -357,23 +389,42 @@ export function mountScene(host, select, pick, pickXY) {
     if (flags.visual) box.expandByObject(original);
     if (target.visible && target.position.length() < L * 2)
       box.expandByPoint(target.position);
+    if (bounds) box.union(bounds);
     const center = box.getCenter(new V()),
       sz = box.getSize(new V());
     const span = Math.max(sz.x, sz.y, sz.z, unit * 4);
     const space = (cloud ? 0.67 : 0.81) * (height < 420 ? 1.1 : 1);
-    frustum = Math.max(span * space, (span * 0.78 * height) / width);
-    cam.zoom = 1;
-    cam.position
-      .copy(center)
-      .addScaledVector(
-        new V(...directions[view]).normalize(),
-        Math.max(L, span) * 5,
-      );
-    controls.target.copy(center);
-    controls.update();
-    project();
+    const endSize = Math.max(span * space, (span * 0.78 * height) / width);
+    const offset = cam.position.clone().sub(controls.target);
+    const dst = new V(...directions[view]).normalize();
+    const yaw = Math.atan2(offset.x, -offset.y);
+    const angle = Math.atan2(dst.x, -dst.y) - yaw;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const start = performance.now();
+    flight = {
+      start,
+      from: controls.target.clone(),
+      center,
+      yaw,
+      turn,
+      pitch: Math.atan2(offset.z, Math.hypot(offset.x, offset.y)),
+      endPitch: Math.asin(dst.z),
+      radius: offset.length(),
+      endRadius: Math.max(L, span) * 5,
+      size: frustum / cam.zoom,
+      endSize,
+    };
+    if (!framed || reducedMotion()) {
+      advanceCamera(start + 400);
+      framed = true;
+    } else {
+      host.classList.add("reframing");
+      schedule();
+    }
   }
   function build(model, visuals) {
+    cancelFlight();
+    framed = false;
     clear(assembly);
     clear(floor);
     overlay.replaceChildren();
@@ -611,6 +662,7 @@ export function mountScene(host, select, pick, pickXY) {
     destroy() {
       alive = false;
       observer.disconnect();
+      controls.removeEventListener("start", cancelFlight);
       controls.dispose();
       cancelAnimationFrame(request);
       dispose();
