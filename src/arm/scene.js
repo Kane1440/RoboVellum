@@ -1,3 +1,6 @@
+import { Line2 } from "three/addons/lines/Line2.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { smooth, reducedMotion } from "./motion.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -204,6 +207,39 @@ export function mountScene(host, select, pick, pickXY) {
   const assembly = group(scene),
     space = group(scene),
     floor = group(scene);
+  const path = group(scene);
+  function trajectory(points) {
+    clear(path);
+    if (points) {
+      const line = new T.Line(
+        new T.BufferGeometry().setFromPoints(points),
+        new T.LineDashedMaterial({
+          color: 0x84ffdf,
+          transparent: true,
+          opacity: 0.62,
+          dashSize: L * 0.009,
+          gapSize: L * 0.005,
+          depthWrite: false,
+        }),
+      );
+      line.computeLineDistances();
+      path.add(line);
+      const traveled = new Line2(
+        new LineGeometry().setPositions(points.flatMap((p) => p.toArray())),
+        new LineMaterial({
+          linewidth: 2.4,
+          color: 0x83ffea,
+          transparent: true,
+          opacity: 0.94,
+          depthWrite: false,
+        }),
+      );
+      traveled.geometry.instanceCount = 0;
+      path.add(traveled);
+    }
+    styleCloud();
+    schedule();
+  }
   const tcp = group(scene),
     target = group(scene);
   const cursor = new T.MeshBasicMaterial({ color: 0xffac52 });
@@ -290,20 +326,37 @@ export function mountScene(host, select, pick, pickXY) {
       const ndc = p.clone().project(cam);
       const x = ((ndc.x + 1) * width) / 2,
         y = ((1 - ndc.y) * height) / 2;
-      let offset = height < 420 ? -14 : -23;
-      while (
-        used.some(
-          ([px, py]) => Math.abs(px - x) < 39 && Math.abs(py - y - offset) < 22,
-        )
-      )
-        offset -= 22;
-      el.hidden =
-        y + offset < (height < 420 ? 46 : 58) || y + offset > height - 8;
-      used.push([x, y + offset]);
-      el.style.transform = `translate(${Math.round(x)}px,${Math.round(y + offset)}px) translate(-50%,-50%)`;
+      const d = height < 420 ? 17 : 24;
+      const offsets = [
+        [0, -d],
+        [0, d],
+        [36, -d],
+        [-36, -d],
+        [36, d],
+        [-36, d],
+        [0, -2 * d],
+        [0, 2 * d],
+      ];
+      const candidate = offsets.find(
+        ([dx, dy]) =>
+          x + dx >= 19 &&
+          x + dx <= width - 19 &&
+          y + dy >= (height < 420 ? 46 : 58) &&
+          y + dy <= height - 10 &&
+          !used.some(
+            ([px, py]) =>
+              Math.abs(px - x - dx) < 35 && Math.abs(py - y - dy) < d - 1,
+          ),
+      );
+      el.hidden = !candidate;
+      if (!candidate) return;
+      const u = x + candidate[0],
+        v = y + candidate[1];
+      used.push([u, v]);
+      el.style.transform = `translate(${Math.round(u)}px,${Math.round(v)}px) translate(-50%,-50%)`;
     }
-    rows.forEach((r) => label(r.el, r.hub.position));
     if (end) label(overlay.lastElementChild, position(end));
+    rows.forEach((r) => label(r.el, r.hub.position));
   }
   function schedule() {
     if (!request && alive) request = requestAnimationFrame(draw);
@@ -330,7 +383,10 @@ export function mountScene(host, select, pick, pickXY) {
       2.15 * Math.min(1, height / 580) * Math.sqrt(density),
     );
     points.material.opacity =
-      flags.opacity * density * (height < 420 ? 0.74 : 1);
+      flags.opacity *
+      density *
+      (height < 420 ? 0.74 : 1) *
+      (path.children.length ? 0.48 : 1);
   }
   function resize() {
     width = Math.max(1, host.clientWidth);
@@ -495,7 +551,11 @@ export function mountScene(host, select, pick, pickXY) {
     target.scale.setScalar(unit * 0.21);
     settings(flags);
   }
-  function move(data, matrix) {
+  function move(data, matrix, progress) {
+    if (progress !== undefined && path.children.length) {
+      const g = path.children[1].geometry;
+      g.instanceCount = Math.floor(progress * g.attributes.instanceStart.count);
+    }
     trace = data;
     end = matrix;
     let prev = new V();
@@ -647,6 +707,7 @@ export function mountScene(host, select, pick, pickXY) {
   return {
     build,
     move,
+    trajectory,
     settings,
     fit,
     setCloud,

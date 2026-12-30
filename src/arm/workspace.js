@@ -1,3 +1,10 @@
+import {
+  demoPath,
+  jointPath,
+  preview,
+  reducedMotion,
+  smooth,
+} from "./motion.js";
 import codeExample from "../../examples/arm/table.csv";
 import xmlExample from "../../examples/arm/lift.urdf";
 import {
@@ -229,19 +236,34 @@ export function mount(root, I) {
       el.classList.toggle("current", +el.dataset.row === index),
     );
   }
-  function move(refreshInputs = false) {
+  function move(refreshInputs = false, progress) {
     trace = [];
     pose = fk.evaluate(values(model), trace).clone();
-    scene?.move(trace, pose);
+    scene?.move(trace, pose, progress);
     const pos = position(pose).toArray(),
       rpy = angles(pose);
-    $(".armReadout").innerHTML =
-      `<strong>TCP</strong>${[...axes, "R", "P", "Y"].map((k, i) => `<div><i>${k}</i><b>${(i < 3 ? pos[i] : rpy[i - 3]).toFixed(2)}</b>${i === 2 ? " mm" : i === 5 ? " °" : ""}</div>`).join("")}${btn("matrix", "", I("Grid2X2", 16), "", "查看末端齐次矩阵")}`;
+    if (!$(".armReadout b"))
+      $(".armReadout").innerHTML =
+        `<strong>TCP</strong>${[...axes, "R", "P", "Y"].map((k, i) => `<div><i>${k}</i><b>${(i < 3 ? pos[i] : rpy[i - 3]).toFixed(2)}</b>${i === 2 ? " mm" : i === 5 ? " °" : ""}</div>`).join("")}${btn("matrix", "", I("Grid2X2", 16), "", "查看末端齐次矩阵")}`;
+    else
+      all(".armReadout b").forEach((el, i) => {
+        const n = (i < 3 ? pos[i] : rpy[i - 3]).toFixed(2);
+        if (el.textContent !== n) el.textContent = n;
+      });
     if (refreshInputs)
       all("[data-q]").forEach(
-        (el) => (el.value = fmt(model.rows[+el.dataset.q].q, 4)),
+        (el) =>
+          (el.value = fmt(
+            model.rows[+el.dataset.q].q,
+            progress === undefined ? 4 : 2,
+          )),
       );
-    if ($(".armMatrix")) $(".armMatrix").innerHTML = matrixText(pose);
+    if ($(".armMatrix"))
+      all(".armMatrix span").forEach((el, i) => {
+        const j = i % 4,
+          n = pose.elements[4 * j + Math.floor(i / 4)].toFixed(j === 3 ? 2 : 4);
+        if (el.textContent !== n) el.textContent = n;
+      });
   }
   function matrixText(m) {
     const a = m.elements;
@@ -408,7 +430,10 @@ export function mount(root, I) {
       return;
     }
     if (tab === "jog") {
-      body.innerHTML = `<div class="armLine"><h3>关节位置</h3>${btn("play", "运动演示", I("Play", 14), "armPlay")}</div>
+      body.innerHTML = `<div class="armLine"><h3>关节位置</h3><select data-speed aria-label="播放速度" title="运动演示与回放速度">${options(
+        [0.25, 0.5, 1, 1.5, 2].map((n) => [n, n + "×"]),
+        speed,
+      )}</select>${btn("play", "运动演示", I("Play", 14), "armPlay")}</div>
        <div class="armJog">${rows
          .map(
            (r, i) => `<div data-row="${i}">
@@ -502,38 +527,100 @@ export function mount(root, I) {
    ${type !== "F" ? `<div class="armLegend">关节变量 / ${type === "P" ? "mm" : "°"}</div><div class="armInputs">${field("lo", "下限", j.lo)}${field("hi", "上限", j.hi)}${field("q", "初值", j.q)}</div>` : ""}`;
   }
 
-  function assign(q, record = true) {
-    if (record) remember();
-    model.rows.forEach(
-      (r, i) => (r.q = r.kind === "F" ? 0 : clamp(q[i], r.lo, r.hi)),
-    );
-    move(true);
-    save();
+  let speed = 1,
+    demo = null,
+    transit = null;
+  function applyPose(q, progress) {
+    model.rows.forEach((j, i) => (j.q = q[i]));
+    move(true, progress);
   }
-  function stop() {
-    if (!playing) return;
+  function playLabel(label, icon) {
+    const b = $(".armPlay");
+    if (!b) return;
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.innerHTML = I(icon, 14) + label;
+  }
+  function pause() {
     cancelAnimationFrame(playing);
     playing = 0;
+    stage.classList.remove("playing");
+    if (demo) {
+      playLabel("继续演示", "Play");
+      move(true);
+    }
     save();
-    if ($(".armPlay")) $(".armPlay").innerHTML = I("Play", 14) + "运动演示";
   }
-  function play() {
-    if (playing) {
+  function stop(finish = true) {
+    if (!demo && !transit) return;
+    const pending = transit;
+    cancelAnimationFrame(playing);
+    playing = 0;
+    demo = null;
+    transit = null;
+    stage.classList.remove("playing", "moving");
+    scene?.trajectory(null);
+    playLabel("运动演示", "Play");
+    if (pending && finish) applyPose(pending.pose(1));
+    save();
+    if (pending && finish) pending.done();
+  }
+  function travel(q, done, frame = true) {
+    stop(false);
+    remember();
+    transit = { ...jointPath(model, q), done };
+    if (!scene || reducedMotion() || !transit.duration || tab === "build") {
       stop();
+      if (frame) scene?.fit(undefined, tab === "space");
       return;
     }
-    remember();
-    const t0 = performance.now(),
-      q = values(model);
-    $(".armPlay").innerHTML = I("Pause", 14) + "暂停";
-    function tick(t) {
-      const s = (t - t0) / 1000;
-      model.rows.forEach((j, i) => {
-        const amp = Math.min((j.hi - j.lo) * 0.19, j.kind === "R" ? 48 : 100);
-        if (j.kind !== "F")
-          j.q = clamp(q[i] + amp * Math.sin(s * (0.55 + 0.13 * i)), j.lo, j.hi);
-      });
-      move(true);
+    const path = preview(fk, transit.pose, 96);
+    if (frame) scene.fit(undefined, tab === "space", path.bounds);
+    scene.trajectory(path.points);
+    stage.classList.add("moving");
+    let elapsed = 0,
+      last = performance.now();
+    function tick(now) {
+      elapsed += Math.min(100, Math.max(0, now - last)) * speed;
+      last = now;
+      const t = elapsed / transit.duration;
+      if (t >= 1) {
+        stop();
+        return;
+      }
+      applyPose(transit.pose(t), t);
+      playing = requestAnimationFrame(tick);
+    }
+    playing = requestAnimationFrame(tick);
+  }
+  function play() {
+    if (transit) stop();
+    if (playing) {
+      pause();
+      return;
+    }
+    if (!demo) {
+      if (!model.rows.some((r) => r.kind !== "F" && r.hi > r.lo)) {
+        note("当前模型没有可运动的关节。");
+        return;
+      }
+      remember();
+      demo = { pose: demoPath(model), elapsed: 0 };
+      const path = preview(fk, demo.pose, 240);
+      scene?.trajectory(path.points);
+      scene?.fit(undefined, false, path.bounds);
+    }
+    playLabel("暂停", "Pause");
+    stage.classList.add("playing");
+    let last = performance.now(),
+      ramp = 0;
+    function tick(now) {
+      const dt = Math.min(100, Math.max(0, now - last));
+      last = now;
+      ramp = Math.min(1, ramp + dt / 350);
+      demo.elapsed = (demo.elapsed + dt * speed * smooth(ramp)) % 12000;
+      const phase = demo.elapsed / 12000;
+      applyPose(demo.pose(phase), phase);
       playing = requestAnimationFrame(tick);
     }
     playing = requestAnimationFrame(tick);
@@ -680,6 +767,7 @@ export function mount(root, I) {
     const d = new FormData(e.target);
     try {
       if (e.target.matches(".armSolve")) {
+        stop();
         picking(false);
         const target = read3(d, "goal");
         if (target.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7))
@@ -688,16 +776,15 @@ export function mount(root, I) {
         scene?.goal(target);
         const result = inverse(model, target);
         const ok = result.error <= 0.1;
+        const residual = "，求解残差 " + result.error.toFixed(3) + " mm";
+        const status = (label) => {
+          ikResult = label + residual;
+          $(".armSolveInfo").textContent = ikResult;
+        };
         if (ok) {
-          assign(result.q);
-          scene?.fit(undefined, false);
-        }
-        ikResult =
-          (ok ? "已到达" : "未收敛 · 保留原位") +
-          "，求解残差 " +
-          result.error.toFixed(3) +
-          " mm";
-        $(".armSolveInfo").textContent = ikResult;
+          status("正在移动");
+          travel(result.q, () => status("已到达"));
+        } else status("未收敛 · 保留原位");
         return;
       }
       const next = structuredClone(model);
@@ -720,14 +807,24 @@ export function mount(root, I) {
       showError(err);
     }
   });
+  listen(root, "focusin", (e) => {
+    if (e.target.matches('input[type="number"][data-q]') && playing) {
+      if (demo) pause();
+      else stop(false);
+    }
+  });
   listen(root, "input", (e) => {
     const el = e.target,
       ds = el.dataset;
+    if ("speed" in ds) {
+      speed = Number(el.value);
+      return;
+    }
     if (ds.q !== undefined) {
       const k = Number(ds.q),
         j = model.rows[k];
       if (!Number.isFinite(el.valueAsNumber)) return;
-      stop();
+      stop(false);
       if (!snapshot || changing !== el) {
         snapshot = state();
         changing = el;
@@ -746,6 +843,7 @@ export function mount(root, I) {
       $('[name="z"]').value = fmt(section.z, 3);
       showCloud();
     } else if (el.closest(".armSolve")) {
+      stop(false);
       const t = read3(new FormData(el.form), "goal");
       if (t.every(Number.isFinite)) {
         ikTarget = t;
@@ -872,16 +970,20 @@ export function mount(root, I) {
       if (action === "play") play();
       if (action === "reset") {
         stop();
-        assign(model.rows.map(() => 0));
         ikResult = "";
-        if (model.rows.some((r) => r.q !== 0))
-          note("部分关节的限位不含零，已停在最近的限位。");
-        if (tab === "ik") {
-          ikTarget = position(pose).toArray();
-          scene?.goal(ikTarget);
-        }
-        panel();
-        scene?.fit(undefined, tab === "space");
+        if ($(".armSolveInfo")) $(".armSolveInfo").textContent = "";
+        travel(
+          model.rows.map(() => 0),
+          () => {
+            if (model.rows.some((r) => r.q !== 0))
+              note("部分关节的限位不含零，已停在最近的限位。");
+            if (tab === "ik") {
+              ikTarget = position(pose).toArray();
+              scene?.goal(ikTarget);
+            }
+            if (tab === "ik" || tab === "build") panel(false);
+          },
+        );
       }
       if (action === "undo") historyStep(back, ahead);
       if (action === "redo") historyStep(ahead, back);
@@ -904,11 +1006,13 @@ export function mount(root, I) {
         edit(next, i);
       }
       if (action === "pick") {
+        stop();
         if (!scene) throw Error("需要 WebGL 视图。");
         if (!$(".armSolve").reportValidity()) return;
         picking(!hit.classList.contains("on"));
       }
       if (action === "here") {
+        stop();
         ikTarget = position(pose).toArray();
         ikResult = "";
         scene?.goal(ikTarget);
@@ -960,6 +1064,12 @@ export function mount(root, I) {
     dlg.innerHTML = "";
   });
   listen(chooser, "click", () => stop());
+  listen(document, "visibilitychange", () => {
+    if (document.hidden && playing) {
+      if (demo) pause();
+      else stop();
+    }
+  });
   rebuild();
   updateHistory();
   sceneModule
@@ -970,15 +1080,20 @@ export function mount(root, I) {
         choose,
         (i) => {
           if (!sample) return;
-          stop();
-          assign(sample.pose(i));
           ikResult = "";
-          if (tab === "ik") {
-            ikTarget = position(pose).toArray();
-            scene.goal(ikTarget);
-            panel();
-          } else if (tab === "build") panel(false);
-          note("已回放样本 #" + (i + 1), 1800);
+          if ($(".armSolveInfo")) $(".armSolveInfo").textContent = "";
+          travel(
+            sample.pose(i),
+            () => {
+              if (tab === "ik") {
+                ikTarget = position(pose).toArray();
+                scene.goal(ikTarget);
+                panel();
+              } else if (tab === "build") panel(false);
+              note("已回放样本 #" + (i + 1), 1800);
+            },
+            tab !== "space",
+          );
         },
         (xy) => {
           if (!xy) {
@@ -1012,7 +1127,7 @@ export function mount(root, I) {
   return () => {
     alive = false;
     ctrl.abort();
-    stop();
+    stop(false);
     clearTimeout(timer);
     cancelAnimationFrame(job);
     scene?.destroy();
