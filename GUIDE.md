@@ -115,9 +115,27 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 - **工程 JSON** 保存运动链、TCP 偏移和关节值。浏览器只自动保存最近的一个模型，重要方案请先导出。修改结构后会切换到参数化外观。外部网格和 URDF 外观不写入 JSON，恢复原始外观请重新导入源文件。
 - **点云 CSV** 每行包含 `x_mm,y_mm,z_mm` 和这一点对应的各关节变量，列名标注单位。可用 Python 或 MATLAB 复算。
 
-## 三维平台
+## 机器人图鉴
 
-[机器人图鉴](https://kane1440.github.io/RoboVellum/#/robots) 收录 8 类 40 款代表性平台。搜索机型、部件或任务，例如「管道 弹簧」「冠层」「双臂」。
+[打开模型索引](https://kane1440.github.io/RoboVellum/#/robots) · 2026-12-30 的快照包含 169 家厂商与团队、15 类、935 个模型条目。158 个来源仓库提供 1,921 个模型文件，其中有 1,397 个 URDF。不同载荷、代际或构型可单独收录。左右手、夹爪和文件格式等变体尽量归在同一条目，条目数不代表独立量产机型数。
+
+- **找模型**　试试「宇树 G1」「智元」「UR5e」或「毅力号」。可以按厂商、类型分组，叠加文件格式筛选。按 Stars 排序时取条目全部文件来源中最高的仓库星数。同一仓库的多款模型可能打平。
+- **看运动链**　打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)，拖动旋转视角，滚轮缩放。选关节后调整角度或位移。共有 784 个条目有交互关节树，其中部分模型只有固定关节。结构统计来自详情中标明的单个 URDF，非固定关节数包含联动关节，不能直接当作独立自由度。
+- **进工作台**　点击「在三维工作台打开运动链」，选择基座与末端，导入一条最多 24 个关节的串联链。简化链保留原点、方向和有效限位。连续旋转、缺省或过大的限位使用演示范围。网格、惯量、碰撞和联动约束未参与求解。仅用于学习和几何分析。
+- **取原文件**　详情页可按提交版本查找原文件和整个资源包。MJCF、SDF、Webots PROTO、USD 需对应工具。Xacro 先展开成 URDF。资源路径、插件、贴图等可能另有依赖。格式索引不保证仿真器能直接运行。
+- **导出索引 JSON**　下载当前所有匹配条目及所选格式的文件地址，跨越全部分页。导出包含仓库、提交、路径和链接。模型文件与网格需按原项目说明获取。
+
+### 数据来源与维护
+
+从 [robot_descriptions.py](https://github.com/robot-descriptions/robot_descriptions.py) 和 [Awesome Robot Descriptions](https://github.com/robot-descriptions/awesome-robot-descriptions) 等目录发现上游项目。索引参考 [Chong Liu 的模型图库](https://github.com/ImChong/Robot_Description_Gallery_Online)、[Daniella Tola 的 URDF 数据集](https://github.com/Daniella1/urdf_files_dataset)、[work_r](https://github.com/work-r-labs/robots)、[Robot URDF Collection](https://github.com/minsungchu/robot-urdf-collection)、[Robot Arm Zoo](https://github.com/hyyyyyyz/awesome-robot-arm-zoo) 和 [RoboticsHandURDF Assets](https://github.com/whats-lab/RoboticsHandURDF_Assets)，也包含 [Unitree ROS](https://github.com/unitreerobotics/unitree_ros)、[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)、[Webots](https://github.com/cyberbotics/webots) 和 [PX4 Gazebo](https://github.com/PX4/PX4-gazebo-models) 等项目的公开模型信息。
+
+完整来源见 [文件索引](src/catalog/models.json)、[版本快照](src/catalog/sources.json) 和[署名声明](docs/assets/catalog-credits.txt)。厂商标签指模型对应的品牌或项目，文件也可能来自社区复现。缩略图可能展示同一机型的其他配置。在线图鉴按需从 GitHub 加载缩略图，请求不带来源页，GitHub 可见资源路径和 IP 地址。离线版使用本地关节树或格式标识。模型、缩略图、网格等各有许可，公开访问不代表可以自由再分发。
+
+新增条目时，在 `models.json` 添加稳定的小写字母数字 ID 和 `[仓库, 路径, 格式, 可选提交]` 文件列表。在 `sources.json` 维护仓库默认提交和 Stars 快照。执行 `python3 tools/catalog.py --fetch` 下载缺失的 URDF 并重建运动链，不执行上游脚本。若文件有浮动关节、拓扑错误等不受支持的内容，会尝试下一变体，未生成关节树的条目保留原文件入口。运行 `npm run build`，启动本地站点后用 `node tools/catalog.mjs` 检查索引与交互。
+
+## 平台实验
+
+[平台实验](https://kane1440.github.io/RoboVellum/#/robots/lab) 保留 8 类 40 款教学平台。搜索机型、部件或任务，例如「管道 弹簧」「冠层」「双臂」。
 点三维模型的编号查看部件作用、硬件和观测信号。下方可跳到控制链路、故障排查与建模验证。点选型对照能切换到另一种方案。
 
 | 方向 | 代表平台 | 从一个工程问题开始 |
@@ -131,7 +149,7 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 | 特种探测 | 管道巡检、负压爬壁、行星探测、舱内自由飞行 | [没有地面支点，转动机械臂会怎样](https://kane1440.github.io/RoboVellum/#/robots/orbit) |
 | 作业与集群 | 田间巡检、液压挖掘、自主清洁、多机器人集群 | [放大编队半径，何时失联](https://kane1440.github.io/RoboVellum/#/robots/swarm) |
 
-![机器人图鉴中的部分机型](media/robots.png)
+![平台实验中的部分机型](media/robots.png)
 
 打开[六轴机械臂](http://127.0.0.1:4176/#/robots/six)，分别调整六个关节，观察基座到工具中心点的齐次变换。保持前五轴不动，转动 J6，观察姿态矩阵与位置列的区别。再把 J5 调到零度，检查腕部奇异提示。
 
