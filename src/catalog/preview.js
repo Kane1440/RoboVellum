@@ -1,6 +1,8 @@
 import { Euler, Matrix4, Vector3 } from "three";
 
 const identity = new Matrix4();
+// JPL uses a downward Z axis. Map the root to the Z-up studio once.
+const flip = new Matrix4().makeRotationX(Math.PI);
 const point = (matrix) => new Vector3().setFromMatrixPosition(matrix);
 const zAxis = new Vector3(0, 0, 1);
 
@@ -20,7 +22,9 @@ export function frames(tree, values = []) {
           : new Matrix4().makeRotationAxis(v, q),
       );
     }
-    frames.push(frame.premultiply(frames[parent] || identity));
+    frames.push(
+      frame.premultiply(frames[parent] || (tree.zDown ? flip : identity)),
+    );
   }
   return frames;
 }

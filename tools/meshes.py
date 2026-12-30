@@ -8,6 +8,7 @@ import hashlib
 from pathlib import Path, PurePosixPath
 import posixpath
 import struct
+import re
 from urllib.parse import quote, unquote
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
@@ -78,6 +79,30 @@ def resolve(names, path, uri):
     return None
 
 
+@lru_cache(maxsize=8)
+def upstream(repo, rev):
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not re.fullmatch("[a-f0-9]{40}", rev):
+        raise ValueError(repo)
+    data = cached(CACHE / "upstream" / (rev + ".json"),
+                  f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1")
+    tree = json.loads(data)
+    if tree["sha"] != rev or tree.get("truncated"):
+        raise ValueError("Incomplete tree: " + repo)
+    return {x["path"]: x["size"] for x in tree["tree"] if x["type"] == "blob"}
+
+
+def hand_meshes(repo, rev, path, visuals):
+    base = "/".join(path.split("/")[:3])
+    manifest = json.loads(raw(repo, rev, base + "/meshes.json"))
+    source, commit = manifest["repo"], manifest["commit"]
+    sizes = upstream(source, commit)
+    by_path = {x["path"]: x["source"] for x in manifest["files"]
+               if sizes.get(x["source"]) == x["size"] and ".." not in x["source"].split("/")}
+    return {"repo": source, "commit": commit,
+            "paths": [by_path.get(posixpath.normpath(posixpath.join(
+                posixpath.relpath(posixpath.dirname(path), base), v.get("filename", "")))) for v in visuals]}
+
+
 def pack(repo, rev, xml, paths):
     # Index identical float32 vertices without simplifying or quantizing faces.
     buf = bytearray(struct.pack("<I", len(xml)) + xml)
@@ -108,7 +133,7 @@ if __name__ == "__main__":
     local = {json.loads(p.read_bytes())["sha"]:p for p in (CACHE / "trees").glob("*.json")}
     models = json.loads((CAT / "models.json").read_text())
     trees = json.loads((CAT / "trees.json").read_text())
-    paths, stats = {}, Counter()
+    paths, stats, coverage = {}, Counter(), {}
     for model in models:
         mid = model["id"]
         entries = {}
@@ -119,15 +144,27 @@ if __name__ == "__main__":
             xml = raw(repo, rev, path)
             urdf = ET.fromstring(xml)
             visuals = urdf.findall("link/visual/geometry/mesh")
-            # Older alternate revisions can still use the runtime relative resolver.
-            if rev != repos[repo][0]:
-                continue
-            names = directory(repo, rev)
-            resolved = [resolve(names, path, mesh.get("filename", "")) for mesh in visuals]
-            if resolved:
-                parent = posixpath.dirname(path)
-                entries[i] = [posixpath.relpath(p, parent) if p else None for p in resolved]
+            if repo == "whats-lab/RoboticsHandURDF_Assets" and visuals:
+                entries[i] = hand_meshes(repo, rev, path, visuals)
+                resolved = entries[i]["paths"]
+            else:
+                if rev != repos[repo][0]:
+                    names = defaultdict(list)
+                    for p in upstream(repo, rev):
+                        names[posixpath.basename(p).lower()].append(p)
+                else:
+                    names = directory(repo, rev)
+                resolved = [resolve(names, path, mesh.get("filename", "")) for mesh in visuals]
+                if resolved:
+                    parent = posixpath.dirname(path)
+                    entries[i] = [posixpath.relpath(p, parent) if p else None for p in resolved]
             if i == trees.get(mid, {}).get("file"):
+                # This checks references, not network availability or successful decoding.
+                geometry = urdf.findall("link/visual/geometry")
+                primitives = sum(g.tag in ("box", "cylinder", "sphere") for geo in geometry for g in geo)
+                matched = sum(bool(p and p.lower().endswith((".obj", ".stl", ".dae", ".glb", ".gltf", ".3ds")))
+                              for p in resolved)
+                coverage[mid] = [primitives + matched, len(geometry)]
                 stats["missing" if None in resolved else "resolved"] += 1
                 if None in resolved:
                     print(mid, resolved.count(None), visuals[resolved.index(None)].get("filename"))
@@ -139,4 +176,5 @@ if __name__ == "__main__":
     lines = [json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":"))
              for k, v in paths.items()]
     (CAT / "meshPaths.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
+    (CAT / "coverage.json").write_text(json.dumps(coverage, separators=(",", ":")) + "\n")
     print(stats)

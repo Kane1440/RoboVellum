@@ -25,6 +25,7 @@ const aliases = {
   "Inspire Robots": "因时",
   "Flexiv Robotics": "非夕",
   AUBO: "遨博",
+  FAIRINO: "法奥 法奥意威",
   ROKAE: "珞石",
   "Boston Dynamics": "波士顿动力",
   "Franka Robotics": "弗兰卡",
@@ -39,7 +40,7 @@ const aliases = {
   "SoftBank Robotics": "软银",
   Sony: "索尼",
   Kawasaki: "川崎",
-  NASA: "美国宇航局",
+  NASA: "美国宇航局 火星",
 };
 export const esc = (v) =>
   String(v)

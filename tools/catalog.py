@@ -21,7 +21,7 @@ def vector(el, attr, default="0 0 0"):
     return values
 
 
-def parse(data):
+def parse(data, mars=False):
     if b"<!ENTITY" in data.upper() or b"<!DOCTYPE" in data.upper():
         raise ValueError("DTD")
     robot = ET.fromstring(data)
@@ -42,8 +42,12 @@ def parse(data):
     queue = [(root, -1)]
     for parent, index in queue:
         for child, joint in edges.get(parent, []):
-            kind = {"fixed": "F", "revolute": "R", "continuous": "C",
-                    "prismatic": "P"}[joint.attrib["type"]]
+            joint_type = joint.get("type")
+            # JPL's MHS camera has no joint type. Keep it rigidly attached.
+            if mars and not joint_type and joint.get("name") == "MHS_NAVCAM":
+                joint_type = "fixed"
+            kind = {"floating": "F", "planar": "F", "fixed": "F", "revolute": "R", "continuous": "C",
+                    "prismatic": "P"}[joint_type]
             origin = joint.find("origin")
             row = [index, child, joint.attrib["name"], kind,
                    vector(origin, "xyz"), vector(origin, "rpy")]
@@ -64,7 +68,7 @@ def parse(data):
             joints.append(row)
     if not joints or len(queue) != len(links):
         raise ValueError("disconnected tree")
-    return {"root": root, "joints": joints,
+    return {"root": root, "joints": joints, **({"zDown": True} if mars else {}),
             "collisions": len(robot.findall("link/collision")),
             "meshes": len(robot.findall("link/visual/geometry/mesh")),
             "inertials": len(robot.findall("link/inertial")),
@@ -81,7 +85,9 @@ def main():
     models = json.loads((CAT / "models.json").read_text())
 
     def read(model):
-        for i, (repo, path, fmt, *override) in enumerate(model["files"]):
+        # Keep file indices stable: previously saved poses refer to them.
+        for i in sorted(range(len(model["files"])), key=lambda i: i != model.get("preferred", 0)):
+            repo, path, fmt, *override = model["files"][i]
             if fmt != "URDF":
                 continue
             rev = (override or repos[repo])[0]
@@ -96,7 +102,7 @@ def main():
                         raise ValueError(path)
                     cache.write_bytes(data)
             try:
-                return model["id"], {"file": i, **parse(cache.read_bytes())}
+                return model["id"], {"file": i, **parse(cache.read_bytes(), repo == "nasa-jpl/m2020-urdf-models")}
             except (ET.ParseError, ValueError, KeyError, AttributeError) as err:
                 print(model["id"], path, err)
         return model["id"], None

@@ -7,6 +7,7 @@ import {
   MeshStandardMaterial,
   Mesh,
   LoadingManager,
+  TextureLoader,
   Group,
   DoubleSide,
 } from "three";
@@ -32,7 +33,7 @@ const num = (el, key, f = 0) => {
   if (!Number.isFinite(v)) throw Error("URDF 数值无效");
   return v;
 };
-export function parseBody(text) {
+export function parseBody(text, mars = false) {
   if (!text || text.length > 5e6 || /<!DOCTYPE|<!ENTITY/i.test(text))
     throw Error("需要展开后的 URDF，不支持 DTD");
   const xml = new DOMParser().parseFromString(text, "application/xml"),
@@ -97,7 +98,9 @@ export function parseBody(text) {
     locked = [];
   for (const [parent, index] of queue) {
     for (const { el, child } of edges.get(parent) || []) {
-      const type = attr(el, "type"),
+      const type =
+          attr(el, "type") ||
+          (mars && attr(el, "name") === "MHS_NAVCAM" ? "fixed" : ""),
         kind = {
           revolute: "R",
           continuous: "C",
@@ -163,6 +166,7 @@ export function parseBody(text) {
   for (const [i] of mimics) visit(i);
   return {
     root: roots[0],
+    zDown: mars,
     name: attr(robot, "name"),
     joints,
     visuals,
@@ -216,7 +220,10 @@ export async function readBody(m, index, signal, local) {
     }
   }
   if (location.protocol === "file:") throw Error("离线模式");
-  return parseBody(await (await get(urls(m.files[index]).raw, signal)).text());
+  return parseBody(
+    await (await get(urls(m.files[index]).raw, signal)).text(),
+    m.files[index][0] === "nasa-jpl/m2020-urdf-models",
+  );
 }
 function primitive(v) {
   if (v.kind === "box") return new BoxGeometry(...v.size);
@@ -256,6 +263,11 @@ function resource(m, index, v, local, resolved) {
     if (exact.length === 1) return exact[0];
     throw Error("本地网格缺失或重名");
   }
+  if (resolved?.paths) {
+    const path = resolved.paths[v.index];
+    if (!path) throw Error("外部清单缺少网格");
+    return urls([resolved.repo, path, "URDF", resolved.commit]).raw;
+  }
   const file = m.files[index],
     base = urls(file).raw;
   const ref =
@@ -265,7 +277,17 @@ function resource(m, index, v, local, resolved) {
     throw Error("非法资源路径");
   return u.href;
 }
-async function decode(src, signal) {
+// The rover's links share one texture. Decode it once per model, including on mobile.
+async function texture(url, signal) {
+  const blob = URL.createObjectURL(await (await get(url, signal)).blob());
+  try {
+    return await new TextureLoader().loadAsync(blob);
+  } finally {
+    URL.revokeObjectURL(blob);
+  }
+}
+
+async function decode(src, signal, textures) {
   const data = await (
     typeof src === "string" ? await get(src, signal) : src
   ).arrayBuffer();
@@ -296,6 +318,42 @@ async function decode(src, signal) {
     const { OBJLoader } = await import("three/addons/loaders/OBJLoader.js");
     return new OBJLoader(manager).parse(decoder.decode(data));
   }
+  if (ext === "3ds") {
+    const { TDSLoader } = await import("three/addons/loaders/TDSLoader.js");
+    return new TDSLoader(manager).parse(data, "");
+  }
+  if (ext === "gltf" && typeof src === "string") {
+    // External references must stay inside this mesh directory. Fetch only the
+    // declared binary buffers and images, never arbitrary material URLs.
+    const doc = JSON.parse(decoder.decode(data));
+    const safe = (uri) => {
+      if (!/^(?:[\w-]+\/)*[\w.-]+\.(?:bin|jpg|png|jpeg)$/i.test(uri))
+        throw Error("非法 glTF 资源路径");
+      return new URL(uri, src).href;
+    };
+    const blobs = new Map();
+    try {
+      for (const { uri } of doc.buffers || []) {
+        const response = await get(safe(uri), signal);
+        blobs.set(uri, URL.createObjectURL(await response.blob()));
+      }
+      manager.setURLModifier((url) => {
+        if (!blobs.has(url)) throw Error("未知 glTF 缓冲区");
+        return blobs.get(url);
+      });
+      manager.addHandler(/\.(?:jpg|png|jpeg)$/i, {
+        load(uri, done, progress, fail) {
+          const url = safe(uri);
+          if (!textures.has(url)) textures.set(url, texture(url, signal));
+          textures.get(url).then(done, fail);
+        },
+      });
+      const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+      return (await new GLTFLoader(manager).parseAsync(doc, "")).scene;
+    } finally {
+      for (const url of blobs.values()) URL.revokeObjectURL(url);
+    }
+  }
   if (ext === "glb") {
     const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
     return (await new GLTFLoader(manager).parseAsync(data, "")).scene;
@@ -315,6 +373,7 @@ export function dispose(root) {
 }
 export async function populate(tree, m, index, local, signal, add, status) {
   const cache = new Map(),
+    textures = new Map(),
     todo = [...tree.visuals],
     missing = [];
   let loaded = 0,
@@ -334,7 +393,7 @@ export async function populate(tree, m, index, local, signal, add, status) {
         let shape = primitive(v);
         if (!shape) {
           const src = resource(m, index, v, local, resolved);
-          if (!cache.has(src)) cache.set(src, decode(src, signal));
+          if (!cache.has(src)) cache.set(src, decode(src, signal, textures));
           shape = await cache.get(src);
         }
         const mesh = shape.isBufferGeometry

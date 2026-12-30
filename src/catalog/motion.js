@@ -103,6 +103,29 @@ export function rigging(tree, id) {
       stance(0.54, -1.08),
       rest,
     ];
+  } else if (id === "nasaperseverance" && tree.zDown) {
+    const turn = (a) =>
+      at((n) => (/^[LR][FR]_STEER$/.test(n) ? (n[1] === "F" ? a : -a) : 0));
+    const scan = (a) =>
+      at((n) => (n === "RSM_AZ_ENC" ? a : n === "RSM_EL_ENC" ? 0.25 : 0));
+    motions["四轮转向"] = [rest, turn(0.55), turn(-0.55), rest];
+    motions["桅杆扫描"] = [rest, scan(0.4), scan(1.7), scan(0.4), rest];
+  } else if (id === "nasaingenuity" && tree.zDown) {
+    const blades = (angle) =>
+      at((n) =>
+        /TopBlades/.test(n) ? angle : /BottomBlades/.test(n) ? -angle : 0,
+      );
+    motions["共轴反转"] = [blades(-Math.PI), rest, blades(Math.PI)];
+  } else if (id === "trossenroboticsphantomx") {
+    const tripod = (left) =>
+      at((n) => {
+        const leg = n.slice(-2);
+        const up = ["lf", "rm", "lr"].includes(leg) === left;
+        const sign = leg[0] === "l" ? 1 : -1;
+        if (n.includes("thigh")) return up ? -0.28 : 0;
+        return n.includes("c1") ? (up ? 0.15 : -0.15) * sign : 0;
+      });
+    motions["交替抬腿"] = [rest, tripod(true), rest, tripod(false), rest];
   } else if (axes.length) {
     const sweep = (sign) =>
       at((name, i) => {

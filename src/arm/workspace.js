@@ -858,7 +858,7 @@ export function mount(root, I) {
     open(
       "导入模型",
       `<p>读取本地文件或粘贴数据。URDF 可以整机调姿，也可以提取单条运动链。</p>
-   <label class="armFile">${I("FileUp", 17)} 选择模型和关联网格<input type="file" multiple accept=".xml,.urdf,.csv,.json,.txt,.stl,.obj,.dae,.glb"></label>
+   <label class="armFile">${I("FileUp", 17)} 选择模型和关联网格<input type="file" multiple accept=".xml,.urdf,.csv,.json,.txt,.stl,.obj,.dae,.glb,.3ds"></label>
    <p class="armFiles">URDF / CSV / TXT / JSON · 文件留在本机</p>
    <select aria-label="数据格式" data-format>${options(
      [
@@ -894,7 +894,7 @@ export function mount(root, I) {
         ? "<p>按行输入相邻坐标系之间的齐次变换，每四行一组。仅凭矩阵无法判断关节类型，初始设为固定，可在装配中修改。</p>"
         : "") +
       (k === "xml"
-        ? "<p>整机调姿保留所有分支，请同时选择 URDF 与引用的 STL / OBJ / DAE / GLB。单链分析仅截取基座到末端路径，用于逆解与工作空间。</p>"
+        ? "<p>整机调姿保留所有分支，请同时选择 URDF 与引用的 STL / OBJ / DAE / GLB / 3DS。单链分析仅截取基座到末端路径，用于逆解与工作空间。</p>"
         : "") +
       (k === "json" ? "<p>导入先前保存的运动链、工具偏移和姿态。</p>" : "") +
       (dh || k === "matrix"

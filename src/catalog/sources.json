@@ -1,6 +1,10 @@
 {
   "date": "2026-12-30",
   "repos": {
+    "051error/Cubot_Simulation": [
+      "89a7368f12ff7dacd612c230878265ac9eab2d27",
+      0
+    ],
     "ANYbotics/anymal_b_simple_description": [
       "988b5df22b84761bdf08111b1c2ccc883793f456",
       96
@@ -29,9 +33,25 @@
       "575cc6b988f976c23550e0db85aa1e5475d3652d",
       22
     ],
+    "AgilexOpensource/lookie_description": [
+      "d7bdd596fb7126e3dcb4d7ad3af6cc0a0d055a2d",
+      0
+    ],
+    "Agn4869/MarineRoboAssets": [
+      "478d539e9a1f2c50e411ef616cfb0b66cb9c0c80",
+      0
+    ],
+    "AuboRobot/aubo_description": [
+      "47fa5e02fa873f27f7e812d31f31e3f4cf5e56b1",
+      27
+    ],
     "AutonomyLab/create_robot": [
       "5e2215bda34b15e2d5d5ea4ede8bb9d2cf9003f0",
       227
+    ],
+    "Bkrakshith/g1-brainco-description": [
+      "c019ea38d463cdeb4249e093e986b6851c95a435",
+      0
     ],
     "Blue-Hill-Tech/artly-dex-hand": [
       "3e54d7c3df3e258240e53ce33b06673a526d340e",
@@ -57,6 +77,10 @@
       "7bb2f23485a7d440960c21046da642de132b7745",
       1174
     ],
+    "CybAiR/urdf_rover_model": [
+      "41f209805e0c6c3c0b3779d57f90dac37f57a08b",
+      0
+    ],
     "Daniella1/urdf_files_dataset": [
       "81f4cdac42c3a51ba88833180db5bf3697988c87",
       599
@@ -72,6 +96,14 @@
     "Derek-TH-Wang/mini_cheetah_urdf": [
       "1988bceb26e81f28594a16e7d5e6abe5cbb27ace",
       5
+    ],
+    "Devonics-Inc/Fairino-ROS-Driver": [
+      "6282aab709f2ef5364bc87f5bd9ed1df53298876",
+      3
+    ],
+    "DexRobot/dexhandpro_urdf": [
+      "b1582049924262be9aba71ec7cf879684f9c78f1",
+      0
     ],
     "Dobot-Arm/DOBOT_6Axis_ROS2_V4": [
       "7807ef8fb31e8f86a76cd474a4a9cddffef6eca9",
@@ -117,6 +149,14 @@
       "ac49b945e3498791cfa314bc41ffbef4e7e46890",
       4
     ],
+    "HumaRobotics/phantomx_description": [
+      "2a94615e6f4ac1bac4f4c69e621765bad28048cc",
+      31
+    ],
+    "HyHuang1995/urdf": [
+      "1bfdc83bbade70bd9ed11311cb5cf4e46010dc1e",
+      1
+    ],
     "HybridRobotics/berkeley-humanoid-lite-assets": [
       "fc90fedd008b1e56a22e3c5221548d6b24f49707",
       46
@@ -133,6 +173,10 @@
       "7e985b78fe3c7807507fb81e8119b76f794e3bae",
       13
     ],
+    "Kaneki11-re/Hexapod": [
+      "382313a895fb3d479eda39daca890138c1f856e8",
+      0
+    ],
     "Kinovarobotics/ros2_kortex": [
       "b2aa46b29ae8fadd5b293c57e3500925c61eb8e8",
       137
@@ -140,6 +184,10 @@
     "Kinovarobotics/ros_kortex": [
       "c3280d8a6a6b5d96590d51538e3f265710a6c77d",
       224
+    ],
+    "League-Robotics/urdf-collection": [
+      "e569b9697e3b29bf11914c889c415ac50e32739c",
+      0
     ],
     "LejuRobotics/kuavo-ros-opensource": [
       "ce18c38d769aa87e0b090383b496a96164b14a01",
@@ -160,6 +208,10 @@
     "MagiclabRobotics/magicdog_description": [
       "e37cd1dca176b9aa19721bb5029dd377a1f3ed92",
       3
+    ],
+    "Mubeen220/modular-hexapod-simulation": [
+      "64da8662b66c6b5a731a12a1553bc23b107cf575",
+      0
     ],
     "Noetix-Robotics/noetix_bumi_lab": [
       "2454535c967cd1d6f04dfe0f0289f3c6c608e596",
@@ -229,6 +281,14 @@
       "fe190bf4ac748ab23605cd99d6b2a96408b1bffd",
       11
     ],
+    "SHC-ASTRA/astra_descriptions": [
+      "a71e53acf1eae6a3ae564c58c4f035cedac91b09",
+      0
+    ],
+    "ShahariarMutaddain/sub_unit_0_2_rov": [
+      "0773b6f8b4e1eed3f1b7ab4a5d09003517459510",
+      0
+    ],
     "Source-Robotics/robot_descriptions": [
       "6b1c1de030ed8bbe569bfb25a43d4ef70e365f75",
       4
@@ -261,9 +321,25 @@
       "96323f3d0cc2cb7101cb92d7fcf4650abdcb2e81",
       38
     ],
+    "XenseRobotics-AI/xtac-umi-description": [
+      "1a01220cd1430b93b71a39f658deca9c457f066d",
+      3
+    ],
+    "YaolinDong/infrabot-description": [
+      "c6f5c154ee0c4d22a5fc84e1b5eb7f76c35ab1a8",
+      7
+    ],
     "a-price/robotiq_arg85_description": [
       "a65190bdbb0666609fe7e8c3bb17341e09e81625",
       63
+    ],
+    "abdulhafiz7794/ARH2-robot-hand-models": [
+      "5296fdf33be6b9e4a188de43601a6a80ca2906a5",
+      1
+    ],
+    "adob/a750_description": [
+      "3e4b7fe6ea0550e1f13d3dbd62f8d800ef348b14",
+      0
     ],
     "adubredu/DigitRobot.jl": [
       "bd3b99e2297c48c5f818f521791a9f8daf3ee303",
@@ -277,16 +353,40 @@
       "49e93b4b936f33880f92102d9a1f0d8a8552efd5",
       341
     ],
+    "airo-ugent/airo-models": [
+      "6c187ead25923a13bafbddb29343ac2ce54e4142",
+      4
+    ],
+    "aleksandaratanasov/urdf_collection": [
+      "57c007d2c948b8093408e0385339d79800b1421b",
+      0
+    ],
+    "andrewneill/abb_irb1600id_support": [
+      "cd392f2f3a475f74be83e87ee4475ec450fbf863",
+      12
+    ],
     "ankurhanda/robot-assets": [
       "24b61c71c07e831a55c5bac1e8d3e2ee83ff9b99",
       70
+    ],
+    "anvil-robotics/anvil-hw": [
+      "a081f845bef0cfe5ae1ccccf84cf6ac57e4ac16a",
+      3
     ],
     "apirrone/Open_Duck_Mini": [
       "b23317a485b3cec7d8417f352478778b3475173c",
       4969
     ],
+    "baceituno/BH3-R_URDF": [
+      "05bb1e71e448d3ecd642e0e90ab4f5b9a6abe1c1",
+      0
+    ],
     "bbokser/spryped": [
       "f360a6b78667a4d97c86cad465ef8f4c9512462b",
+      7
+    ],
+    "berkeley-humanoids/lite_description": [
+      "adfa06d0a9eedae8fef732f78dcd4a36b15d8f21",
       7
     ],
     "bit-bots/humanoid_robots_ros2": [
@@ -309,6 +409,10 @@
       "17b93151ff6028f4385a3ec2f1394d3deac6fa94",
       0
     ],
+    "dexmate-ai/dexmate-urdf": [
+      "ffcc62500fea1e2e7600411b4ec9f3b420bb780a",
+      15
+    ],
     "elephantrobotics/mycobot_ros2": [
       "63b081a33ab7c27eb3d9b83d9dbada58cf3f35b2",
       142
@@ -328,6 +432,10 @@
     "engineai-robotics/engineai_robotics_native_sdk": [
       "3f7565e18a4c3a93e48702c77e7664ff0b43883f",
       78
+    ],
+    "equesai/HexaLoam": [
+      "a052b53fcde8092e4a151fb0974d7d05988cbac4",
+      1
     ],
     "facebookresearch/differentiable-robot-model": [
       "d7bd1b3b8ef1d6dabe9b68474a622185c510e112",
@@ -352,6 +460,10 @@
     "hello-robot/stretch4_urdf": [
       "80a5380ecc6747ad7b2a1eb5a15f0233d0dc3553",
       5
+    ],
+    "hhawary/isaac_assets": [
+      "305012f59fa967e7f37b8df3a8fc502fd436540a",
+      0
     ],
     "hshi74/toddlerbot": [
       "6258f95d23d86c02f01e6d3e6763a9986c2cf8ec",
@@ -413,13 +525,25 @@
       "0b68a827353edadec31fcbc06a6c731310654a45",
       21
     ],
+    "linker-bot/linker-sim-assets": [
+      "139eb74022e58d80b4ddc325cc9a623806a90933",
+      5
+    ],
     "linker-bot/linkerhand-urdf": [
       "49f26021b0a91ff5c33150df22970c07bb548672",
       73
     ],
+    "liuqingxiang2020/TienKung2_URDF": [
+      "3a27b4bc87d8769050559eb748780b7c338b30f0",
+      1
+    ],
     "loongOpen/loong_retarget": [
       "f4924844b17fc419b7353b5898b7c34d443269be",
       9
+    ],
+    "luckylhf/Tienkung_Dex_Model_All": [
+      "af18b8b30f07da314e5c79f47868bc623e2cf0d3",
+      1
     ],
     "lvjonok/skydio_x2_description": [
       "66d04eccece85fa1bdb9c0f7cffd602383790603",
@@ -445,13 +569,29 @@
       "d1a4d807669ff78306b7a920d9cfc61a173f0af8",
       14
     ],
+    "mhseyhan/Barracuda-simple-underwater-robot": [
+      "a0308f33a824a2af6653f56b2f2a38b13b0ca714",
+      6
+    ],
     "minsungchu/robot-urdf-collection": [
       "21763b1631c64aa194a946451cf8e561a03937cb",
       0
     ],
+    "nasa-jpl/m2020-urdf-models": [
+      "c422fc6d96f2684521fb64049448d611e670f140",
+      122
+    ],
+    "nayon007/Loco-Manipulation-with-RL-for-Go2-D1-Robot": [
+      "54d6c40b6d952106d90472591bdd625e0af42e6a",
+      15
+    ],
     "neobotix/neo_robot_descriptions": [
       "477c753347a515967130a4bd602e0392005bee78",
       3
+    ],
+    "nicrusso7/rex-models": [
+      "c783acb89fec6ff1a56c2247f241a965140116df",
+      9
     ],
     "openai/roboschool": [
       "d32bcb2b35b94168b5ce27233ca62f3c8678886f",
@@ -580,6 +720,14 @@
     "shbang91/draco3_description": [
       "5afd19733d7b3e9f1135ba93e0aad90ed1a24cc7",
       1
+    ],
+    "soibkhon/wheelchair_xarm_description": [
+      "a6d306e84001013fec8319db43deb5c6962504df",
+      0
+    ],
+    "tesollodelto/dg3f_b_ros2": [
+      "ba1de39026b59b6e009479da2bcbbc08c5d54643",
+      2
     ],
     "tesollodelto/tesollo_model": [
       "2ce9aca00945af09bb1ad038f3f509824167119e",
