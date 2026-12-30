@@ -68,6 +68,7 @@ export function layout(I, brand, repoLink) {
  <div class="armArea"><div class="armStage">
  <canvas class="armCanvas" aria-label="机械臂三维场景；拖动旋转，滚轮缩放，右键平移"></canvas>
  <div class="armLabels"></div>
+ <svg class="armGizmo" aria-label="拖动末端位姿" style="display:none"></svg>
  <div class="armChooser"><select aria-label="选择机械臂预设"></select><span class="armInfo"></span></div>
  <div class="armViews">${[
    ["iso", "等轴"],
@@ -183,6 +184,7 @@ export function mount(root, I) {
     playing = 0,
     points = 16000,
     section = null,
+    gripMode = "base",
     ikMode = "xyz",
     scalarFirst = false,
     ikQuat = null,
@@ -300,6 +302,7 @@ export function mount(root, I) {
     $(".armInfo").textContent = dof + " DOF  /  " + model.rows.length + " 关节";
     ikTarget = null;
     ikResult = "";
+    stage.classList.remove("ikFailed");
     section = null;
     scene?.goal(null);
     scene?.build(model, visuals);
@@ -409,6 +412,7 @@ export function mount(root, I) {
   function switchTab(name) {
     stop();
     tab = name;
+    stage.classList.remove("ikFailed");
     if (name === "space") flags.cloud = true;
     if (name === "ik" && !ikTarget) captureTarget();
     showTarget();
@@ -515,29 +519,107 @@ export function mount(root, I) {
     ikTarget = position(pose).toArray();
     ikQuat = orientation(pose);
     ikResult = "";
+    stage.classList.remove("ikFailed");
     showTarget();
   }
   function showTarget() {
     scene?.goal(
       tab === "ik" ? ikTarget : null,
-      ikMode === "xyz" ? null : ikQuat,
+      ikQuat,
+      gripMode,
+      ikMode !== "xyz",
     );
   }
   function solveStatus(message, failed = false) {
     ikResult = message;
+    stage.classList.toggle("ikFailed", failed);
     const el = $(".armSolveInfo");
     if (el) {
       el.textContent = message;
       el.classList.toggle("failed", failed);
     }
   }
+  let dragged = false,
+    failedDrag = false;
+  const dragTarget = {
+    start() {
+      stop(false);
+      dragged = false;
+      failedDrag = false;
+    },
+    move(xyz, q, rotate) {
+      if (tab !== "ik" || !model.rows.length) return;
+      ikTarget = xyz;
+      ikQuat = q;
+      if (rotate && ikMode === "xyz") {
+        ikMode = "rpy";
+        solvePanel();
+      }
+      const full = ikMode !== "xyz";
+      // Warm-start only. Global restarts during a drag can flip the elbow unexpectedly.
+      const result = inverse(model, xyz, full ? q : null, { local: true });
+      failedDrag = !result.ok;
+      if (result.ok) {
+        if (!dragged) remember();
+        dragged = true;
+        applyPose(result.q);
+        if (!full) ikQuat = orientation(pose);
+      }
+      showTarget();
+      const form = $(".armSolve");
+      const write = (prefix, array) =>
+        array.forEach(
+          (v, i) => (form.elements.namedItem(prefix + i).value = fmt(v, 8)),
+        );
+      if (ikMode === "matrix")
+        form.elements.namedItem("transform").value = targetMatrix();
+      else write("goal", ikTarget);
+      if (ikMode === "rpy") write("rpy", angles(rotationMatrix(ikQuat)));
+      if (ikMode === "quat") write("quat", ikQuat);
+      if (ikMode === "rotvec") write("rv", rotationVector(ikQuat));
+      const message = result.ok ? "跟随中" : "未收敛 · 保留最近有效姿态";
+      note(
+        (result.ok ? "跟随中" : "未收敛") +
+          " · " +
+          result.error.toFixed(2) +
+          " mm" +
+          (full ? " · " + result.angleError.toFixed(2) + "°" : ""),
+        650,
+      );
+      solveStatus(
+        message +
+          " · " +
+          result.error.toFixed(3) +
+          " mm" +
+          (full ? " · " + result.angleError.toFixed(3) + "°" : ""),
+        failedDrag,
+      );
+    },
+    end() {
+      if (tab !== "ik") return;
+      if (dragged) save();
+      if (failedDrag)
+        note(
+          "拖动未收敛，已保留最近有效姿态。可点「求解并预览」尝试其他初值。",
+        );
+      else if (dragged) {
+        solveStatus(ikResult.replace("跟随中", "已到达"));
+        $(".armNote").hidden = true;
+      }
+    },
+  };
+  function targetMatrix() {
+    const m = rotationMatrix(ikQuat).setPosition(...ikTarget);
+    return [0, 1, 2, 3]
+      .map((i) =>
+        [0, 1, 2, 3].map((j) => fmt(m.elements[i + 4 * j], 9)).join(" "),
+      )
+      .join("\n");
+  }
   function targetFields() {
     const matrix = rotationMatrix(ikQuat).setPosition(...ikTarget);
     if (ikMode === "matrix") {
-      const rows = [0, 1, 2, 3].map((i) =>
-        [0, 1, 2, 3].map((j) => fmt(matrix.elements[i + 4 * j], 9)).join(" "),
-      );
-      return `<label>基座到 TCP · 行优先 / mm<textarea name="transform" spellcheck="false" required>${rows.join("\n")}</textarea></label>`;
+      return `<label>基座到 TCP · 行优先 / mm<textarea name="transform" spellcheck="false" required>${targetMatrix()}</textarea></label>`;
     }
     let html = triple("目标位置 · 基座坐标 / mm", "goal", ikTarget);
     if (ikMode === "rpy")
@@ -612,6 +694,15 @@ export function mount(root, I) {
     const full = ikMode !== "xyz";
     const dof = model.rows.filter((j) => j.kind !== "F" && j.hi > j.lo).length;
     body.innerHTML = `<div class="armLine"><h3>末端逆解</h3><select aria-label="逆解目标格式" data-ik-mode>${options(modes, ikMode)}</select></div>
+    <div class="armLine gripOptions"><label for="gripMode">末端拖动</label><select id="gripMode">${options(
+      [
+        ["base", "基座坐标轴"],
+        ["tool", "工具坐标轴"],
+        ["off", "关闭手柄"],
+      ],
+      gripMode,
+    )}</select></div>
+    <p class="gripHint">拖中心球平移，拖箭头沿轴移动，拖圆环旋转。</p>
     <form class="armSolve">
      ${targetFields()}
      <p>${tips[ikMode]}</p>
@@ -721,6 +812,7 @@ export function mount(root, I) {
         return;
       }
       remember();
+      ikTarget = null;
       demo = { pose: demoPath(model), elapsed: 0 };
       const path = preview(fk, demo.pose, 240);
       scene?.trajectory(path.points);
@@ -954,6 +1046,7 @@ export function mount(root, I) {
         snapshot = state();
         changing = el;
       }
+      ikTarget = null;
       index = k;
       j.q = clamp(el.valueAsNumber, j.lo, j.hi);
       for (const x of all('[data-q="' + k + '"]'))
@@ -985,11 +1078,14 @@ export function mount(root, I) {
       ds = el.dataset;
     try {
       if (el === chooser && el.value !== "user") replace(preset(el.value));
-      else if ("ikMode" in ds || "quatOrder" in ds) {
+      else if (el.id === "gripMode") {
+        gripMode = el.value;
+        showTarget();
+      } else if ("ikMode" in ds || "quatOrder" in ds) {
         stop();
         if ("ikMode" in ds) ikMode = el.value;
         else scalarFirst = el.value === "wxyz";
-        ikResult = "";
+        solveStatus("");
         showTarget();
         panel(false);
       } else if ("q" in ds) {
@@ -1104,6 +1200,7 @@ export function mount(root, I) {
       if (action === "play") play();
       if (action === "reset") {
         stop();
+        if (tab !== "ik") ikTarget = null;
         ikResult = "";
         if ($(".armSolveInfo")) $(".armSolveInfo").textContent = "";
         travel(
@@ -1217,6 +1314,7 @@ export function mount(root, I) {
         choose,
         (i) => {
           if (!sample) return;
+          if (tab !== "ik") ikTarget = null;
           ikResult = "";
           if ($(".armSolveInfo")) $(".armSolveInfo").textContent = "";
           travel(
@@ -1242,6 +1340,7 @@ export function mount(root, I) {
           showTarget();
           panel(false);
         },
+        dragTarget,
       );
       scene.build(model, visuals);
       scene.move(trace, pose);

@@ -328,7 +328,7 @@ export const positionTolerance = 0.1; // millimetres
 export const angleTolerance = 0.1; // degrees
 
 // XYZ in mm, optional target orientation as [x,y,z,w] in the base frame.
-export function inverse(model, target, xyzw = null) {
+export function inverse(model, target, xyzw = null, { local = false } = {}) {
   const fk = compile(model),
     goal = new Vector3(...target),
     L = reach(model);
@@ -352,10 +352,10 @@ export function inverse(model, target, xyzw = null) {
     return { p, e, error, angleError, ok, cost: dot(e, e) };
   }
   let best = null;
-  for (let attempt = 0; attempt < (desired ? 48 : 9); attempt++) {
+  for (let attempt = 0; attempt < (local ? 1 : desired ? 48 : 9); attempt++) {
     const q = attempt ? sampleQ(fk.steps, attempt, []) : start.slice();
     let damping = 0.02;
-    for (let n = 0; n < 100; n++) {
+    for (let n = 0; n < (local ? 25 : 100); n++) {
       const trace = [];
       const { p, e, error, angleError, ok, cost } = residual(
         fk.evaluate(q, trace),

@@ -1,3 +1,4 @@
+import { mountGizmo } from "./gizmo.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
@@ -194,7 +195,7 @@ function addShapes(g, shapes, meshes) {
   }
 }
 
-export function mountScene(host, select, pick, pickXY) {
+export function mountScene(host, select, pick, pickXY, dragTarget) {
   const canvas = host.querySelector(".armCanvas"),
     overlay = host.querySelector(".armLabels");
   const { render, scene, cam, dispose } = studio(canvas);
@@ -242,8 +243,16 @@ export function mountScene(host, select, pick, pickXY) {
   }
   const tcp = group(scene),
     target = group(scene);
+  const gizmoControl = mountGizmo(
+    host,
+    cam,
+    controls,
+    cancelFlight,
+    dragTarget,
+  );
+  let gripMode = "base";
   const cursor = new T.MeshBasicMaterial({ color: 0xffac52 });
-  part(target, new T.OctahedronGeometry(1), cursor);
+  const diamond = part(target, new T.OctahedronGeometry(1), cursor);
   const hoop = part(target, new T.TorusGeometry(1.8, 0.1, 8, 40), cursor);
   const goalAxes = group(target);
   [0xff5b51, 0x57f18c, 0x448dff].forEach((color, i) => {
@@ -330,7 +339,17 @@ export function mountScene(host, select, pick, pickXY) {
     request = 0;
     if (!alive) return;
     if (flight) advanceCamera(now);
+    // Project the handles with this frame’s view, even before WebGL renders.
+    cam.updateMatrixWorld();
     hoop.quaternion.copy(cam.quaternion);
+    const handle = gizmoControl.draw(
+      target.visible && !plane.visible ? target.position : null,
+      goalAxes.quaternion,
+      gripMode,
+      width,
+      height,
+    );
+    hoop.visible = diamond.visible = !handle;
     render.render(scene, cam);
     gizmo();
     const used = [];
@@ -338,6 +357,13 @@ export function mountScene(host, select, pick, pickXY) {
       const ndc = p.clone().project(cam);
       const x = ((ndc.x + 1) * width) / 2,
         y = ((1 - ndc.y) * height) / 2;
+      if (
+        handle &&
+        Math.hypot(x - handle.x, y - handle.y) < handle.radius + 24
+      ) {
+        el.hidden = true;
+        return;
+      }
       const d = height < 420 ? 17 : 24;
       const offsets = [
         [0, -d],
@@ -724,8 +750,9 @@ export function mountScene(host, select, pick, pickXY) {
     fit,
     setCloud,
     picking,
-    goal(xyz, xyzw = null) {
-      goalAxes.visible = !!xyzw;
+    goal(xyz, xyzw = null, mode = "base", full = false) {
+      gripMode = mode;
+      goalAxes.visible = full && !!xyzw && mode !== "tool";
       if (xyzw) goalAxes.quaternion.fromArray(xyzw);
       target.visible = !!xyz;
       if (xyz) {
@@ -736,6 +763,7 @@ export function mountScene(host, select, pick, pickXY) {
     },
     destroy() {
       alive = false;
+      gizmoControl.destroy();
       observer.disconnect();
       controls.removeEventListener("start", cancelFlight);
       controls.dispose();
