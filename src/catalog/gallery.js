@@ -12,6 +12,7 @@ import {
   esc,
 } from "./index.js";
 import trees from "./trees.json";
+import coverage from "./coverage.json";
 import { draw } from "./preview.js";
 import { localBody } from "./transfer.js";
 import { workcell } from "./workcell.js";
@@ -22,6 +23,7 @@ const initial = {
   maker: "",
   type: "",
   format: "",
+  appearance: "",
   order: "",
   interactive: false,
   page: 0,
@@ -59,9 +61,20 @@ function previews(root) {
     }
   }
 }
+function appearance(id) {
+  const [matched, total] = coverage[id] || [];
+  if (!trees[id]) return "仅文件";
+  return total && matched === total ? "外观齐全" : "外观缺件";
+}
 function card(m, I) {
+  const stateLabel = appearance(m.id);
+  const [matched, total] = coverage[m.id] || [0, 0];
+  const axes = trees[m.id]?.joints.filter((j) => j[3] !== "F").length;
+  const hint = total
+    ? `默认 URDF 外观路径 ${matched} / ${total} · ${axes} 个非固定关节`
+    : "没有可预览的默认关节树";
   return `<a class="rcCard" href="#/robots/${m.id}">
- ${visual(m, I)}
+ <div class="rcThumb">${visual(m, I)}<span class="rcBadge" data-state="${stateLabel}" title="${hint}">${stateLabel === "外观齐全" ? `${axes} 关节` : stateLabel}</span></div>
  <div class="rcName"><span>${esc(m.maker)}</span><b>${esc(m.name)}</b>${I("ArrowUpRight", 18)}</div>
  <div class="rcFoot"><span>${m.type}</span><span>${m.formats.join(" · ")}</span></div>
  ${state.order === "stars" ? `<div class="rcStars">${I("Star", 14)} ${n(stars(m.top))}　${esc(m.top)}</div>` : ""}
@@ -73,6 +86,8 @@ function exportIndex(list) {
     maker,
     name,
     type,
+    appearance: appearance(id),
+    visualPaths: coverage[id] || null,
     files: files
       .filter((f) => !state.format || f[2] === state.format)
       .map((f) => ({
@@ -103,15 +118,17 @@ function directory(root, I) {
  <select aria-label="文件格式" name="format">${options(formats, "全部格式", state.format)}</select></div>
  <div class="rcBar"><span role="status"></span><button data-reset>清空筛选</button>
  <label class="rcToggle"><input type="checkbox" ${state.interactive ? "checked" : ""}>可交互</label>
+ <select aria-label="外观资源" name="appearance" title="按默认 URDF 的外观路径筛选">${options(["外观齐全", "外观缺件", "仅文件"], "全部外观", state.appearance)}</select>
  <select aria-label="排列方式" name="order"><option value="">精选优先</option><option value="maker">按厂商分组</option><option value="type">按类型分组</option><option value="stars">来源仓库 Stars ↓</option></select></div>
  <div class="rcNote" hidden>按每个条目所关联的最高仓库 Stars 排序。同仓库共享数值，反映项目关注度。快照 ${date}。</div>
  <div class="rcGrid"></div><div class="rcPager"></div>
- <div class="rcNote">数据快照 ${date} · 条目包含不同配置和仿真模型。可交互指条目有可预览的 URDF 关节树。缩略图来自关联 GitHub 仓库，缺图时优先显示 URDF 运动链。${link("./assets/catalog-credits.txt", "来源声明")}　${link("https://github.com/Kane1440/RoboVellum/issues/new?title=Robot+model+request", "提交机型")}</div>`;
+ <div class="rcNote">数据快照 ${date} · 条目包含不同配置和仿真模型。关节数包含联动关节。可交互表示有 URDF 关节树，外观齐全表示默认配置的外观路径已核对，实际加载受上游服务影响。缩略图来自关联 GitHub 仓库，缺图时优先显示 URDF 运动链。${link("./assets/catalog-credits.txt", "来源声明")}　${link("https://github.com/Kane1440/RoboVellum/issues/new?title=Robot+model+request", "提交机型")}</div>`;
   $('[name="order"]').value = state.order;
   function render() {
     const list = search(state.q).filter(
       (m) =>
         (!state.interactive || trees[m.id]) &&
+        (!state.appearance || appearance(m.id) === state.appearance) &&
         (!state.type || m.type === state.type) &&
         (!state.maker || m.maker === state.maker) &&
         (!state.format || m.formats.includes(state.format)),
@@ -140,6 +157,7 @@ function directory(root, I) {
       !state.type &&
       !state.maker &&
       !state.format &&
+      !state.appearance &&
       !state.interactive;
     $(".rcGrid").innerHTML =
       list
@@ -169,6 +187,8 @@ function directory(root, I) {
   }
   $(".rcToggle input").onchange = (e) => {
     state.interactive = e.target.checked;
+    if (state.interactive && state.appearance === "仅文件")
+      state.appearance = $('[name="appearance"]').value = "";
     state.page = 0;
     render();
   };
@@ -180,6 +200,8 @@ function directory(root, I) {
   for (const el of root.querySelectorAll("select[name]"))
     el.onchange = () => {
       state[el.name] = el.value;
+      if (state.appearance === "仅文件")
+        state.interactive = $(".rcToggle input").checked = false;
       state.page = 0;
       render();
     };
@@ -209,7 +231,7 @@ function source(file) {
   const [repo, path, fmt] = file,
     { blob, raw, sha } = urls(file);
   return `<article><div><strong>${fmt}</strong> ${link("https://github.com/" + repo + "/tree/" + sha, esc(repo))} <small>${sha.slice(0, 7)}　★ ${n(stars(repo))}</small></div>
- <p>${link(blob, esc(path))}</p><div><span>${tips[fmt]}</span>${link(raw, "原文件")}</div></article>`;
+ <p>${link(blob, esc(path))}</p><div><span>${repo === "whats-lab/RoboticsHandURDF_Assets" ? link(urls([repo, path.split("/").slice(0, 3).join("/") + "/meshes.json", fmt, sha]).blob, "外部网格清单与来源版本") : tips[fmt]}</span>${link(raw, "原文件")}</div></article>`;
 }
 export function mount(root, id, I, brand, repoLink) {
   if (!id) return directory(root, I);

@@ -386,12 +386,47 @@
     padding: 0;
   }
   .rcBar select {
-    max-width: 106px;
+    max-width: none;
+    flex: 1;
   }
   .rcBar {
     font-size: 11px;
   }
   .rcSources article > div {
     gap: 7px;
+  }
+}
+
+.rcThumb {
+  position: relative;
+}
+.rcBadge {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  padding: 4px 8px;
+  font: 11px/1.35 var(--mono);
+  border-radius: 5px;
+  background: #0b131fdf;
+  color: var(--sub);
+}
+.rcBadge[data-state="外观齐全"] {
+  color: var(--aqua);
+}
+.rcBadge[data-state="外观缺件"] {
+  color: #ffc37d;
+}
+@media (max-width: 620px) {
+  .rcBar [role="status"] {
+    flex: 1;
+    min-width: 65%;
+  }
+  .rcToggle {
+    margin-left: 0;
+    margin-right: auto;
+  }
+  .rcBar select {
+    padding: 7px 5px;
+    font-size: 12px;
   }
 }

@@ -14,6 +14,9 @@ const data = async (name) =>
 const [models, { repos }, trees] = await Promise.all(
   ["models", "sources", "trees"].map(data),
 );
+const [coverage, paths] = await Promise.all(
+  ["coverage", "meshPaths"].map(data),
+);
 const files = new Set(),
   ids = new Set(),
   formats = new Set();
@@ -43,6 +46,20 @@ for (const m of models) {
   const t = trees[m.id];
   if (!t) continue;
   assert.equal(m.files[t.file][2], "URDF");
+  if (m.preferred != null) assert.equal(t.file, m.preferred);
+  const [matched, total] = coverage[m.id];
+  assert(matched >= 0 && matched <= total && total >= t.meshes, m.id);
+  if (t.meshes) {
+    const entry = paths[m.id][t.file];
+    assert.equal((entry.paths || entry).length, t.meshes, m.id);
+    if (matched === total) assert((entry.paths || entry).every(Boolean), m.id);
+  }
+  for (const entry of Object.values(paths[m.id] || {})) {
+    if (!entry.paths) continue;
+    assert.match(entry.repo, /^[\w.-]+\/[\w.-]+$/);
+    assert.match(entry.commit, /^[a-f0-9]{40}$/);
+    assert(entry.paths.every((p) => p && !p.split("/").includes("..")));
+  }
   const links = new Set([t.root]),
     joints = new Set();
   for (const [i, [parent, link, joint, kind]] of t.joints.entries()) {
@@ -93,6 +110,15 @@ try {
   assert.equal(await p.locator(".rcCard").count(), 24);
   assert(await p.isHidden("[data-reset]"));
   if (process.env.PHOTOS) await p.waitForSelector(".rcVisual.loaded img");
+  for (const label of ["外观齐全", "外观缺件", "仅文件"]) {
+    await p.selectOption('[name="appearance"]', label);
+    assert((await p.locator(".rcBadge").count()) > 0);
+    assert.equal(
+      await p.locator(`.rcBadge:not([data-state="${label}"])`).count(),
+      0,
+    );
+  }
+  await p.click("[data-reset]");
   await p.click("[data-next]");
   assert((await p.innerText(".rcBar")).includes("25–48"));
   await p.selectOption('[name="order"]', "stars");
