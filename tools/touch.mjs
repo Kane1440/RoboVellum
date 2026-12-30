@@ -8,7 +8,7 @@ try {
     hasTouch: true,
   });
   p.setDefaultTimeout(12000);
-  await p.goto((process.env.URL || "http://127.0.0.1:4176/") + "#/bench");
+  await p.goto((process.env.URL || "http://127.0.0.1:4176/") + "#/bench/inspect");
   await p.waitForSelector(".scene.ready");
   await p.evaluate(() => document.fonts.ready);
   const c = await p.context().newCDPSession(p);

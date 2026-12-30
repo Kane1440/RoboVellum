@@ -10,6 +10,11 @@ try {
     };
   });
   await p.goto((process.env.URL || "http://127.0.0.1:4176/") + "#/bench");
+  await p.waitForSelector(".armNote:visible");
+  assert.match(await p.innerText(".armNote"), /WebGL/);
+  await p.click('[data-act="tab:space"]');
+  await p.waitForSelector(".armStats");
+  await p.click(".armCut");
   await p.waitForSelector(".scene.unavailable");
   const check = async () =>
     assert.equal(

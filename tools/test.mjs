@@ -20,6 +20,8 @@ try {
   await page.waitForSelector(".strata");
   assert.equal(await page.locator(".band").count(), 8);
   await page.click('.rail a[href="#/bench"]');
+  await page.waitForSelector(".armStage.ready");
+  await page.click('.armCut');
   await page.waitForSelector(".scene.ready");
   assert.equal(await page.locator(".callout:visible").count(), 5);
   const op = (cmd) => page.click('[data-op="' + cmd + '"]');
