@@ -110,7 +110,8 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 
 - [DH 表示例](examples/arm/table.csv) 的列为 `theta,d,a,alpha,type,min,max,q`，后四列可省略。无表头时请核对列序。导入前选择标准或改进 DH、毫米或米、度或弧度。DH 导出使用毫米和度，要求所有关节使用同一种 DH 约定，不含 TCP 偏移。
 - [URDF 升降台示例](examples/arm/lift.urdf) 的转台带动升降轴绕基座运动。选 `base → tool` 时，TCP 水平半径为 310 mm，高度在 160 至 360 mm 之间。选 `turn → tool` 可以单独分析升降轴。
-- **URDF** 使用米和弧度。选择一条基座到末端的路径，支持 revolute、continuous、prismatic 和 fixed。连续关节按 ±180° 采样。请预先展开 Xacro，并避开 mimic、浮动或平面关节。支持 box、sphere、cylinder，以及与 URDF 一起选取的同名 STL / OBJ 文件。不会自动请求外部网格。缺少网格时可查看参数化运动链。导出的 URDF 仅包含运动学骨架，标准 DH 的后置变换和工具偏移可能增加固定关节。
+- **URDF 整机调姿**　点击「导入」，同时选择一份 URDF 和它引用的 STL、OBJ、DAE 或 GLB 文件，再点「整机调姿」。保留左右臂、腿、夹爪等全部分支，并根据 mimic 计算联动关节。外观按网格文件名匹配，同名文件需要先消除歧义。本地模型留在当前标签页，刷新后需重新导入。
+- **URDF 单链分析**　使用米和弧度。选择一条基座到末端的路径，支持 revolute、continuous、prismatic 和 fixed。连续关节按 ±180° 采样。请预先展开 Xacro，并避开 mimic、浮动或平面关节。支持 box、sphere、cylinder，以及与 URDF 一起选取的同名 STL / OBJ 文件。不会自动请求外部网格。缺少网格时可查看参数化运动链。导出的 URDF 仅包含运动学骨架，标准 DH 的后置变换和工具偏移可能增加固定关节。
 - **4 × 4 局部变换** 按行输入相邻坐标系间的刚体变换。矩阵本身没有运动轴或限位信息，导入时先建立固定连接，再到「装配」编辑。
 - **工程 JSON** 保存运动链、TCP 偏移和关节值。浏览器只自动保存最近的一个模型，重要方案请先导出。修改结构后会切换到参数化外观。外部网格和 URDF 外观不写入 JSON，恢复原始外观请重新导入源文件。
 - **点云 CSV** 每行包含 `x_mm,y_mm,z_mm` 和这一点对应的各关节变量，列名标注单位。可用 Python 或 MATLAB 复算。
@@ -120,8 +121,9 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 [打开模型索引](https://kane1440.github.io/RoboVellum/#/robots) · 2026-12-30 的快照包含 169 家厂商与团队、15 类、935 个模型条目。158 个来源仓库提供 1,921 个模型文件，其中有 1,397 个 URDF。不同载荷、代际或构型可单独收录。左右手、夹爪和文件格式等变体尽量归在同一条目，条目数不代表独立量产机型数。
 
 - **找模型**　试试「宇树 G1」「智元」「UR5e」或「毅力号」。可以按厂商、类型分组，叠加文件格式筛选。按 Stars 排序时取条目全部文件来源中最高的仓库星数。同一仓库的多款模型可能打平。
-- **看运动链**　打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)，拖动旋转视角，滚轮缩放。选关节后调整角度或位移。共有 784 个条目有交互关节树，其中部分模型只有固定关节。结构统计来自详情中标明的单个 URDF，非固定关节数包含联动关节，不能直接当作独立自由度。
-- **进工作台**　点击「在三维工作台打开运动链」，选择基座与末端，导入一条最多 24 个关节的串联链。简化链保留原点、方向和有效限位。连续旋转、缺省或过大的限位使用演示范围。网格、惯量、碰撞和联动约束未参与求解。仅用于学习和几何分析。
+- **整机调姿**　直接打开 [Unitree G1](https://kane1440.github.io/RoboVellum/#/robots/unitreeg1)、[Go2](https://kane1440.github.io/RoboVellum/#/robots/unitreego2)、[Spot](https://kane1440.github.io/RoboVellum/#/robots/bostondynamicsspot)、[Panda](https://kane1440.github.io/RoboVellum/#/robots/frankaroboticspanda) 或 [UR5e](https://kane1440.github.io/RoboVellum/#/robots/universalrobotsur5e)。拖动旋转视角，滚轮缩放，点击部件定位关节。滑块或数值框控制角度和位移，勾选「关节树」叠加骨架。右侧可以切换同一机型的 URDF 配置。
+- **编排动作**　G1 默认提供挥手、深蹲和前伸。也可以摆好姿势，点「记录姿势」，调整后再记录一次。点编号回到某一帧，点「播放」平滑串联动作。每个图鉴配置最多保存 24 帧，存储在当前浏览器。零位受限位约束，复位回到展示姿态。
+- **预览范围**　整机展示使用 URDF 的 visual 和关节变换，浮动或平面关节保持初始变换。缺失或极大的限位采用演示范围。动画仅做运动学插值，未计算碰撞、接触力或动态平衡。非 URDF 条目保留文件入口。
 - **取原文件**　详情页可按提交版本查找原文件和整个资源包。MJCF、SDF、Webots PROTO、USD 需对应工具。Xacro 先展开成 URDF。资源路径、插件、贴图等可能另有依赖。格式索引不保证仿真器能直接运行。
 - **导出索引 JSON**　下载当前所有匹配条目及所选格式的文件地址，跨越全部分页。导出包含仓库、提交、路径和链接。模型文件与网格需按原项目说明获取。
 
@@ -129,9 +131,9 @@ python3 -m http.server 4176 --bind 127.0.0.1 --directory docs
 
 从 [robot_descriptions.py](https://github.com/robot-descriptions/robot_descriptions.py) 和 [Awesome Robot Descriptions](https://github.com/robot-descriptions/awesome-robot-descriptions) 等目录发现上游项目。索引参考 [Chong Liu 的模型图库](https://github.com/ImChong/Robot_Description_Gallery_Online)、[Daniella Tola 的 URDF 数据集](https://github.com/Daniella1/urdf_files_dataset)、[work_r](https://github.com/work-r-labs/robots)、[Robot URDF Collection](https://github.com/minsungchu/robot-urdf-collection)、[Robot Arm Zoo](https://github.com/hyyyyyyz/awesome-robot-arm-zoo) 和 [RoboticsHandURDF Assets](https://github.com/whats-lab/RoboticsHandURDF_Assets)，也包含 [Unitree ROS](https://github.com/unitreerobotics/unitree_ros)、[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)、[Webots](https://github.com/cyberbotics/webots) 和 [PX4 Gazebo](https://github.com/PX4/PX4-gazebo-models) 等项目的公开模型信息。
 
-完整来源见 [文件索引](src/catalog/models.json)、[版本快照](src/catalog/sources.json) 和[署名声明](docs/assets/catalog-credits.txt)。厂商标签指模型对应的品牌或项目，文件也可能来自社区复现。缩略图可能展示同一机型的其他配置。在线图鉴按需从 GitHub 加载缩略图，请求不带来源页，GitHub 可见资源路径和 IP 地址。离线版使用本地关节树或格式标识。模型、缩略图、网格等各有许可，公开访问不代表可以自由再分发。
+完整来源见 [文件索引](src/catalog/models.json)、[版本快照](src/catalog/sources.json) 和[署名声明](docs/assets/catalog-credits.txt)。厂商标签指模型对应的品牌或项目，文件也可能来自社区复现。缩略图可能展示同一机型的其他配置。在线图鉴按需从 GitHub 加载缩略图、固定版本的 URDF 和外观网格，请求不带来源页，GitHub 可见资源路径和 IP 地址。默认 G1 使用随站点和离线版附带的 [Unitree ROS 资源](https://github.com/unitreerobotics/unitree_ros/tree/aba18f45d1bc4398b9e78293c63f4e2e6c520b71/robots/g1_description)，包含 35 份无减面网格及[许可](docs/assets/unitree-license.txt)。其他型号依赖上游文件，缺失时界面会提示并在有数据时显示关节树。外部纹理和材质库不自动下载。模型、缩略图、网格等各有许可，公开访问不代表可以自由再分发。
 
-新增条目时，在 `models.json` 添加稳定的小写字母数字 ID 和 `[仓库, 路径, 格式, 可选提交]` 文件列表。在 `sources.json` 维护仓库默认提交和 Stars 快照。执行 `python3 tools/catalog.py --fetch` 下载缺失的 URDF 并重建运动链，不执行上游脚本。若文件有浮动关节、拓扑错误等不受支持的内容，会尝试下一变体，未生成关节树的条目保留原文件入口。运行 `npm run build`，启动本地站点后用 `node tools/catalog.mjs` 检查索引与交互。
+新增条目时，在 `models.json` 添加稳定的小写字母数字 ID 和 `[仓库, 路径, 格式, 可选提交]` 文件列表。在 `sources.json` 维护仓库默认提交和 Stars 快照。执行 `python3 tools/catalog.py --fetch` 下载缺失的 URDF 并重建运动链，不执行上游脚本。若文件有浮动关节、拓扑错误等不受支持的内容，会尝试下一变体，未生成关节树的条目保留原文件入口。执行 `python3 tools/meshes.py --fetch` 更新网格路径和 G1 资源包。运行 `npm run build`，启动本地站点后用 `node tools/catalog.mjs` 检查索引与交互。
 
 ## 平台实验
 

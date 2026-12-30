@@ -137,13 +137,41 @@ try {
   await p.click("[data-reset]");
   await p.fill(".rcFilters input", "宇树 G1");
   await p.locator(".rcCard").first().click();
-  await p.waitForSelector(".rcOrbit");
+  await p.waitForSelector(".poseStage.isReady");
   await layout();
-  const output = await p.innerText(".rcControls output");
-  await p.press(".rcControls input", "End");
-  assert.notEqual(await p.innerText(".rcControls output"), output);
-  await p.click(".rcControls button");
-  assert.equal(await p.innerText(".rcControls output"), output);
+  assert.equal(
+    await p.locator(".poseViewport").getAttribute("data-loaded"),
+    "35",
+  );
+  assert.equal(await p.locator(".poseJoint").count(), 29);
+  assert.match(await p.innerText(".poseId small"), /39 连杆/);
+  const action = (k) => p.click(`[data-do="${k}"]`);
+  const slider = (joint) =>
+    p.locator(`input[type=range][aria-label="${joint}_joint"]`);
+  const shoulder = slider("right_shoulder_pitch");
+  await action("save");
+  await shoulder.press("End");
+  assert(Number(await shoulder.inputValue()) > 145);
+  assert.equal(Number(await slider("left_hip_pitch").inputValue()), 0);
+  await action("save");
+  await action("reset");
+  await action("play");
+  await p.waitForSelector('[data-do="play"].playing', { state: "hidden" });
+  assert(Number(await shoulder.inputValue()) > 145);
+  await action("reset");
+  assert.equal(Number(await shoulder.inputValue()), 0);
+  await action("demo0");
+  await p.waitForFunction(
+    () =>
+      Number(
+        document.querySelector('input[aria-label="right_shoulder_pitch_joint"]')
+          .value,
+      ) < -15,
+  );
+  await action("reset");
+  await action("files");
+  await p.waitForSelector("dialog.poseDialog[open]");
+  await action("close");
   assert.equal(
     await p.locator(".rcSources article").count(),
     models.find((m) => m.id === "unitreeg1").files.length,
@@ -159,19 +187,36 @@ try {
   await p.locator(".rcCard").first().click();
   await p.waitForSelector(".rcSources");
   await layout();
-  assert.equal(await p.locator(".rcOrbit").count(), 0);
-  await p.goto(base + "#/robots/unitreeg1");
-  await p.click("[data-work]");
-  await p.waitForSelector(".armDialog textarea");
-  assert.equal(await p.inputValue("[data-format]"), "xml");
-  assert(
-    (await p.inputValue(".armDialog textarea")).includes(
-      "left_hip_pitch_joint",
-    ),
+  assert.equal(await p.locator(".poseCanvas").count(), 0);
+  await p.goto(base + "#/bench");
+  await p.click('[data-act="import"]');
+  const fileData = `<robot name="Demo">
+   <link name="base"><visual><geometry><box size="0.5 0.5 0.1"/></geometry></visual></link>
+   <link name="left"><visual><geometry><sphere radius="0.09"/></geometry></visual></link>
+   <link name="right"><visual><geometry><mesh filename="package://test/meshes/part.obj"/></geometry></visual></link>
+   <joint name="slide" type="prismatic"><parent link="base"/><child link="left"/><origin xyz="0.2 0 0.1"/><limit lower="0" upper="0.15"/></joint>
+   <joint name="mirror" type="prismatic"><parent link="base"/><child link="right"/><origin xyz="-0.2 0 0.1"/><limit lower="-0.15" upper="0"/><mimic joint="slide" multiplier="-1"/></joint>
+  </robot>`;
+  await p.setInputFiles(".armFile input", [
+    { name: "demo.urdf", mimeType: "text/xml", buffer: Buffer.from(fileData) },
+    {
+      name: "part.obj",
+      mimeType: "text/plain",
+      buffer: Buffer.from("v 0 0 0\nv .1 0 0\nv 0 .1 0\nf 1 2 3\n"),
+    },
+  ]);
+  await p.click('[data-act="whole"]');
+  await p.waitForSelector(".poseStage.isReady");
+  assert.equal(
+    await p.locator(".poseViewport").getAttribute("data-loaded"),
+    "3",
   );
-  await p.click('[data-act="load"]');
-  await p.waitForSelector("dialog.armDialog", { state: "hidden" });
-  assert((await p.locator(".armJog [data-row]").count()) > 0);
+  assert.match(
+    await p.innerText(".poseId small"),
+    /3 连杆.*1 可调关节.*1 联动/,
+  );
+  await p.press('input[aria-label="slide"]', "End");
+  assert.equal(await p.inputValue('input[aria-label="slide 数值"]'), "150");
   await p.goto(base + "#/robots/lab");
   await p.waitForSelector(".fleetCard");
   assert.equal(await p.locator(".fleetCard").count(), 40);
