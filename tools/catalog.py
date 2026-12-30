@@ -57,7 +57,9 @@ def parse(data):
                     low, high = float(limit.get("lower")), float(limit.get("upper"))
                     if not (math.isfinite(low) and math.isfinite(high) and low <= high):
                         raise ValueError("invalid limits")
-                    row.extend([low, high])
+                    # Wheel joints sometimes use huge placeholders for unlimited travel.
+                    if max(abs(low), abs(high)) * (1000 if kind == "P" else 180 / math.pi) <= 1e6:
+                        row.extend([low, high])
             queue.append((child, len(joints)))
             joints.append(row)
     if not joints or len(queue) != len(links):
