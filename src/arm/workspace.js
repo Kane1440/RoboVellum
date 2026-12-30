@@ -1,0 +1,1020 @@
+import codeExample from "../../examples/arm/table.csv";
+import xmlExample from "../../examples/arm/lift.urdf";
+import {
+  joint,
+  preset,
+  presets,
+  compile,
+  values,
+  position,
+  angles,
+  validate,
+  clamp,
+  inverse,
+  sampler,
+  limit,
+  rad,
+  reach,
+} from "./model.js";
+import {
+  parseDH,
+  parseMatrices,
+  parseProject,
+  readRobot,
+  dhCSV,
+  urdf,
+} from "./io.js";
+
+const esc = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const fmt = (v, n = 2) => +v.toFixed(n);
+const options = (list, val) =>
+  list
+    .map(
+      ([id, name]) =>
+        `<option value="${esc(id)}" ${String(id) === String(val) ? "selected" : ""}>${esc(name)}</option>`,
+    )
+    .join("");
+const btn = (op, label, icon = "", cls = "", tip = "") =>
+  `<button type="button" data-act="${op}" class="${cls}" aria-label="${esc(tip || label)}" title="${esc(tip || label)}">${icon}${label ? `<span>${label}</span>` : ""}</button>`;
+const types = { R: "旋转", P: "移动", F: "固定" };
+const formNames = { dh: "标准 DH", mdh: "改进 DH", xyz: "原点 + 轴向" };
+const axes = "XYZ".split("");
+export function layout(I, brand, repoLink) {
+  return `<div class="armHead">${brand}${repoLink}<span class="armHeadName">三维工作台</span>
+ <a class="armCut" title="部件剖面" aria-label="部件剖面" href="#/bench/inspect">${I("Layers", 16)}<span>部件剖面</span></a>
+ ${btn("import", "导入", I("FileUp", 16), "", "导入 URDF、DH 或 JSON")}
+ ${btn("export", "导出", I("Download", 16), "orange", "导出工程、URDF 或 CSV")}
+ <button data-cmd="contents" aria-label="更多目录">${I("Menu", 18)}</button></div>
+ <div class="armArea"><div class="armStage">
+ <canvas class="armCanvas" aria-label="机械臂三维场景；拖动旋转，滚轮缩放，右键平移"></canvas>
+ <div class="armLabels"></div>
+ <div class="armChooser"><select aria-label="选择机械臂预设"></select><span class="armInfo"></span></div>
+ <div class="armViews">${[
+   ["iso", "等轴"],
+   ["front", "正视"],
+   ["side", "侧视"],
+   ["top", "俯视"],
+ ]
+   .map(([k, v]) => btn("view:" + k, v, "", k === "iso" ? "on" : ""))
+   .join("")}${btn("fit", "", I("Scan", 16), "", "适应视野")}</div>
+ <div class="armTools">${[
+   ["cloud", "工作空间", "Waypoints"],
+   ["frames", "坐标系", "Axis3d"],
+   ["labels", "标注", "Tags"],
+   ["grid", "网格", "Grid2X2"],
+   ["visual", "原始外观", "Box"],
+ ]
+   .map(([a, b, c]) => btn("flag:" + a, b, I(c, 16)))
+   .join("")}</div>
+ <canvas class="armCompass" width="156" height="156"></canvas>
+ <div class="armGuide"><span class="armScale"></span><span class="armPointCount"></span><span>拖动旋转 · 右键平移 · 滚轮缩放</span></div>
+ <div class="armNote" role="status" hidden></div></div>
+ <div class="armReadout"></div></div>
+ <aside class="armPanel"><div class="armTabs">${[
+   ["jog", "关节调试"],
+   ["build", "装配"],
+   ["space", "工作空间"],
+   ["ik", "逆解"],
+ ]
+   .map(([k, n]) => btn("tab:" + k, n))
+   .join("")}</div>
+ <div class="armBody"></div><div class="armFoot">
+ ${btn("undo", "", I("Undo2", 16), "", "撤销")}${btn("redo", "", I("Redo2", 16), "", "重做")}
+ <span class="armSave"></span>${btn("reset", "回零", I("RotateCcw", 14))}</div></aside>
+ <dialog class="armDialog" aria-label="模型数据"></dialog>`;
+}
+
+const key = "rv.arm.v1";
+function restore() {
+  try {
+    const s = localStorage.getItem(key);
+    if (s) return parseProject(s);
+  } catch {}
+  return preset();
+}
+const project = (m) =>
+  JSON.stringify(
+    { format: "RoboVellum/1", name: m.name, tcp: m.tcp, rows: m.rows },
+    null,
+    2,
+  );
+function download(name, data) {
+  const blob = new Blob([data], { type: "text/plain;charset=utf-8" }),
+    url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+function exportCloud(sample, model) {
+  const header = [
+    "x_mm",
+    "y_mm",
+    "z_mm",
+    ...model.rows.map(
+      (j, i) =>
+        "J" +
+        (i + 1) +
+        (j.kind === "P" ? "_mm" : j.kind === "F" ? "_fixed" : "_deg"),
+    ),
+  ];
+  const lines = [header.join(",")];
+  for (let i = 0; i < sample.count; i++) {
+    const k = i * 3;
+    lines.push(
+      [sample.xyz[k], sample.xyz[k + 1], sample.xyz[k + 2], ...sample.pose(i)]
+        .map((v) => fmt(v, 6))
+        .join(","),
+    );
+  }
+  return lines.join("\n");
+}
+const field = (name, label, value, attr = "") =>
+  `<label>${label}<input type="number" step="any" name="${name}" value="${fmt(value, 8)}" required ${attr}></label>`;
+const triple = (label, name, values, names = axes) =>
+  `<div class="armLegend">${label}</div><div class="armInputs">${values.map((v, i) => field(name + i, names[i], v)).join("")}</div>`;
+const read3 = (d, k) => axes.map((_, i) => Number(d.get(k + i)));
+const matrixExample =
+  "1 0 0 0\n0 1 0 0\n0 0 1 180\n0 0 0 1\n\n0 -1 0 240\n1 0 0 0\n0 0 1 0\n0 0 0 1";
+export function mount(root, I) {
+  const $ = (sel) => root.querySelector(sel),
+    all = (sel) => [...root.querySelectorAll(sel)];
+  const body = $(".armBody"),
+    dlg = $(".armDialog"),
+    chooser = $(".armChooser select"),
+    stage = $(".armStage");
+  const ctrl = new AbortController(),
+    listen = (el, type, fn) =>
+      el.addEventListener(type, fn, { signal: ctrl.signal });
+  const sceneModule = import("./scene.js");
+  let scene,
+    alive = true,
+    model = restore(),
+    fk,
+    pose,
+    trace,
+    tab = "jog",
+    index = 0,
+    visuals = null;
+  let sample,
+    job = 0,
+    timer = 0,
+    playing = 0,
+    points = 16000,
+    section = null,
+    ikTarget = null,
+    ikResult = "",
+    files = [];
+  let snapshot = null,
+    changing = null;
+  const back = [],
+    ahead = [],
+    flags = {
+      grid: true,
+      labels: true,
+      frames: false,
+      cloud: true,
+      opacity: 0.34,
+      visual: false,
+      selected: 0,
+    };
+  function note(s, delay = 4000) {
+    const el = $(".armNote");
+    el.textContent = s;
+    el.hidden = false;
+    clearTimeout(timer);
+    if (delay) timer = setTimeout(() => (el.hidden = true), delay);
+  }
+  function updateHistory() {
+    $('[data-act="undo"]').disabled = !back.length;
+    $('[data-act="redo"]').disabled = !ahead.length;
+  }
+  const state = () => ({
+    model: structuredClone(model),
+    index,
+    visuals,
+    visual: flags.visual,
+  });
+  function remember(s = state()) {
+    back.push(s);
+    if (back.length > 35) back.shift();
+    ahead.length = 0;
+    updateHistory();
+  }
+  function save() {
+    try {
+      localStorage.setItem(key, project(model));
+      $(".armSave").textContent = visuals ? "已存运动链" : "已存本机";
+    } catch {
+      $(".armSave").textContent = "请导出备份";
+    }
+  }
+  function selected() {
+    flags.selected = index;
+    scene?.settings(flags);
+    all("[data-act^='flag:']").forEach((b) => {
+      const k = b.dataset.act.split(":")[1];
+      b.classList.toggle("on", !!flags[k]);
+      b.setAttribute("aria-pressed", !!flags[k]);
+      if (k === "visual") b.hidden = !visuals;
+      if (k === "grid") $(".armScale").hidden = !flags.grid;
+    });
+    all("[data-row]").forEach((el) =>
+      el.classList.toggle("current", +el.dataset.row === index),
+    );
+  }
+  function move(refreshInputs = false) {
+    trace = [];
+    pose = fk.evaluate(values(model), trace).clone();
+    scene?.move(trace, pose);
+    const pos = position(pose).toArray(),
+      rpy = angles(pose);
+    $(".armReadout").innerHTML =
+      `<strong>TCP</strong>${[...axes, "R", "P", "Y"].map((k, i) => `<div><i>${k}</i><b>${(i < 3 ? pos[i] : rpy[i - 3]).toFixed(2)}</b>${i === 2 ? " mm" : i === 5 ? " °" : ""}</div>`).join("")}${btn("matrix", "", I("Grid2X2", 16), "", "查看末端齐次矩阵")}`;
+    if (refreshInputs)
+      all("[data-q]").forEach(
+        (el) => (el.value = fmt(model.rows[+el.dataset.q].q, 4)),
+      );
+    if ($(".armMatrix")) $(".armMatrix").innerHTML = matrixText(pose);
+  }
+  function matrixText(m) {
+    const a = m.elements;
+    return Array.from({ length: 4 }, (_, i) =>
+      Array.from(
+        { length: 4 },
+        (_, j) => `<span>${a[i + 4 * j].toFixed(j === 3 ? 2 : 4)}</span>`,
+      ).join(""),
+    ).join("");
+  }
+  function rebuild(fit = true) {
+    index = clamp(index, 0, Math.max(0, model.rows.length - 1));
+    const pairs = presets.map(([id, name]) => [id, name]);
+    if (!model.origin)
+      pairs.unshift([
+        "user",
+        model.name +
+          (pairs.some((p) => p[1] === model.name) ? " · 已保存" : ""),
+      ]);
+    chooser.innerHTML = options(pairs, model.origin || "user");
+    const dof = model.rows.filter((j) => j.kind !== "F").length;
+    $(".armInfo").textContent = dof + " DOF  /  " + model.rows.length + " 关节";
+    ikTarget = null;
+    ikResult = "";
+    section = null;
+    scene?.goal(null);
+    scene?.build(model, visuals);
+    fk = compile(model);
+    sample = null;
+    move();
+    panel();
+    selected();
+    if (tab === "ik" && ikTarget) scene?.goal(ikTarget);
+    if (fit) scene?.fit(undefined, tab === "space");
+    resample();
+  }
+  function replace(next, vis = null) {
+    stop();
+    validate(next);
+    remember();
+    model = next;
+    visuals = vis;
+    flags.visual = !!vis;
+    index = 0;
+    tab = model.rows.length ? "jog" : "build";
+    rebuild();
+    save();
+  }
+  function edit(next, i) {
+    validate(next);
+    stop();
+    remember();
+    next.origin = null;
+    next.name = "自定义 · " + next.rows.length + " 关节";
+    model = next;
+    index = i;
+    visuals = null;
+    flags.visual = false;
+    rebuild();
+    save();
+  }
+  function historyStep(source, dest) {
+    stop();
+    if (!source.length) return;
+    dest.push(state());
+    const s = source.pop();
+    model = s.model;
+    index = s.index;
+    visuals = s.visuals;
+    flags.visual = s.visual;
+    rebuild();
+    save();
+  }
+  function choose(i) {
+    if (!model.rows[i]) return;
+    index = i;
+    if (tab === "build") panel();
+    if (tab === "space" || tab === "ik") switchTab("jog");
+    selected();
+    const row = $('[data-row="' + i + '"]');
+    if (row) row.scrollIntoView({ block: "nearest" });
+  }
+  function resample() {
+    cancelAnimationFrame(job);
+    sample = null;
+    scene?.setCloud(null);
+    const info = $(".armPointCount");
+    info.textContent = "";
+    if (!model.rows.length) {
+      if (tab === "space") panel();
+      return;
+    }
+    const active = sampler(model, points);
+    function tick() {
+      if (!alive) return;
+      const start = performance.now();
+      do {
+        active.advance(600);
+      } while (active.progress < 1 && performance.now() - start < 7);
+      if (active.progress < 1) {
+        info.textContent = "采样 " + Math.round(active.progress * 100) + "%";
+        job = requestAnimationFrame(tick);
+        return;
+      }
+      sample = active;
+      if (tab === "space") panel(false);
+      showCloud();
+      if (tab === "space") scene?.fit(undefined, true);
+    }
+    job = requestAnimationFrame(tick);
+  }
+  function showCloud() {
+    if (!sample) return;
+    const n = scene?.setCloud(sample, section) ?? sample.count;
+    $(".armPointCount").textContent = n.toLocaleString("en-US") + " 个样本";
+    $(".armPointCount").hidden = !flags.cloud;
+    const count = $(".armSliceCount");
+    if (count) count.textContent = n.toLocaleString("en-US");
+  }
+  function picking(on) {
+    scene?.picking(on);
+    const btn = $(".armPick");
+    if (btn) {
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+      btn.querySelector("span").textContent = on
+        ? "点击视图选点 · 取消"
+        : "在当前 Z 平面选点";
+    }
+  }
+  function switchTab(name) {
+    stop();
+    tab = name;
+    if (name === "space") flags.cloud = true;
+    if (name === "ik")
+      ikTarget ??= position(pose)
+        .toArray()
+        .map((v) => fmt(v, 4));
+    scene?.goal(name === "ik" ? ikTarget : null);
+    scene?.fit(undefined, name === "space");
+    panel();
+    selected();
+    if (sample) showCloud();
+  }
+  const rowsSelect = () =>
+    `<select aria-label="编辑关节" data-joint>${options(
+      model.rows.map((j, i) => [
+        i,
+        "J" + (i + 1) + "   " + j.name + " · " + types[j.kind],
+      ]),
+      index,
+    )}</select>`;
+  function panel(scroll = true) {
+    scene?.picking(false);
+    all(".armTabs button").forEach((b) =>
+      b.classList.toggle("on", b.dataset.act === "tab:" + tab),
+    );
+    if (scroll) body.scrollTop = 0;
+    const rows = model.rows,
+      j = rows[index];
+    const empty = `<p>还没有关节。从装配添加关节，或导入一份模型。</p>${btn("tab:build", "进入装配", I("Plus", 16), "orange")}`;
+    if (!j && tab !== "build") {
+      body.innerHTML = empty;
+      return;
+    }
+    if (tab === "jog") {
+      body.innerHTML = `<div class="armLine"><h3>关节位置</h3>${btn("play", "运动演示", I("Play", 14), "armPlay")}</div>
+       <div class="armJog">${rows
+         .map(
+           (r, i) => `<div data-row="${i}">
+       ${btn("select:" + i, "J" + (i + 1), "", "armId")}
+       <span title="${esc(r.name)}">${esc(r.name)}</span>
+       <small>${types[r.kind]}</small>
+       ${r.kind !== "F" ? `<input data-q="${i}" aria-label="J${i + 1} 数值" type="number" step="any" value="${fmt(r.q, 4)}" min="${r.lo}" max="${r.hi}"><em>${r.kind === "P" ? "mm" : "°"}</em>` : "<em>—</em><i></i>"}
+       ${btn("edit:" + i, "", I("Settings2", 15), "armEdit", "编辑 J" + (i + 1))}
+       ${r.kind !== "F" ? `<label><small>${fmt(r.lo)}</small><input type="range" aria-label="J${i + 1} 滑块" min="${r.lo}" max="${r.hi}" value="${r.q}" step="any" data-q="${i}"><small>${fmt(r.hi)}</small></label>` : ""}
+       </div>`,
+         )
+         .join("")}</div>
+       ${btn("tab:build", "编辑运动链", I("Wrench", 15), "wide")}
+       <p>拖动滑块或输入数值。点击三维关节选中对应行，点选云中的样本可回放该姿态。</p>`;
+    }
+    if (tab === "build") {
+      body.innerHTML = `<div class="armLine"><h3>串联运动链</h3>${btn("add", "添加关节", I("Plus", 15), "orange")}</div>
+    ${
+      j
+        ? `<div class="armChain">${rowsSelect()}${btn("up", "", I("ChevronUp", 16), "", "向前移动")}${btn("down", "", I("ChevronDown", 16), "", "向后移动")}${btn("drop", "", I("Trash2", 15), "", "移除关节")}</div>
+    <form class="armEditForm">
+    <label>关节名称<input name="name" required maxlength="60" value="${esc(j.name)}"></label>
+    <div class="armInputs"><label>类型<select name="kind">${options(Object.entries(types), j.kind)}</select></label>
+    <label>变换约定<select name="form">${options(Object.entries(formNames), j.form)}</select></label></div>
+    <div class="armParams"></div>
+    <button class="orange wide">应用关节参数</button><div class="armErr" role="alert"></div></form>`
+        : "<p>从基座开始逐节添加，默认沿局部 Z 轴旋转。</p>"
+    }
+    <form class="armTCP">${triple("末端工具偏移 · 局部坐标 / mm", "tcp", model.tcp)}
+    <button class="wide">应用 TCP 偏移</button></form>
+    <p>关节按列表顺序连接。轴向在关节局部坐标系下定义，自动归一化。修改结构后使用参数化外观。</p>`;
+      if (j) params(j);
+    }
+    if (tab === "space") {
+      body.innerHTML = `<h3>位置可达空间</h3>
+     <div class="armGradient"></div><div class="armLine armRange"><span>低 Z</span><span>按高度着色</span><span>高 Z</span></div>
+     <div class="armLine"><label for="pointQty">采样数量</label><select id="pointQty">${options(
+       [4000, 16000, 50000, 100000].map((n) => [
+         n,
+         n.toLocaleString("en-US") + " 点",
+       ]),
+       points,
+     )}</select></div>
+     <label class="armSlider">点云亮度<input type="range" min="0.04" max="0.95" step="0.01" value="${flags.opacity}" data-opacity></label>
+     ${
+       sample
+         ? `<div class="armStats">
+     <div><b>轴 / mm</b><b>最小</b><b>最大</b><b>跨度</b></div>
+     ${axes.map((v, i) => `<div><b>${v}</b><span>${fmt(sample.min[i], 1)}</span><span>${fmt(sample.max[i], 1)}</span><span>${fmt(sample.max[i] - sample.min[i], 1)}</span></div>`).join("")}</div>
+     <div class="armLine">最大水平半径 <b>${fmt(sample.radius, 1)} mm</b></div>
+     <label class="armSlice"><input type="checkbox" data-slice ${section ? "checked" : ""}> 水平切片</label>
+     ${
+       section
+         ? `<label class="armSlider">Z 高度<input type="range" step="any" min="${sample.min[2]}" max="${sample.max[2]}" value="${section.z}" data-plane></label>
+     <div class="armInputs">${field("z", "高度 / mm", section.z)}${field("width", "厚度 / mm", section.width, 'min="0.000001"')}</div>
+     <p>切片内 <b class="armSliceCount"></b> 点，范围表与导出使用全部样本。</p>`
+         : ""
+     }
+     ${btn("cloudCSV", "导出点云与关节值 · CSV", I("Download", 16), "wide")}`
+         : "<p>正在计算…</p>"
+     }
+     <p>在关节限位内做 Halton 采样，点选样本可还原姿态。范围是采样估计，未计算碰撞、负载和姿态约束。关节滑块只改变当前姿态。</p>`;
+    }
+    if (tab === "ik") {
+      ikTarget ??= position(pose).toArray();
+      body.innerHTML = `<h3>末端位置逆解</h3><form class="armSolve">
+     ${triple("目标位置 · 基座坐标 / mm", "goal", ikTarget)}
+     <div class="armLine">${btn("here", "取当前值", "", "", "读取当前 TCP")}<button class="orange">求解并预览</button></div>
+     ${btn("pick", "在当前 Z 平面选点", I("Crosshair", 15), "armPick wide")}
+     <div role="status" class="armSolveInfo">${ikResult}</div></form>
+     <h4>末端齐次矩阵</h4><div class="armMatrix">${matrixText(pose)}</div>
+     <p>阻尼最小二乘 · 多初值。仅约束位置，允许姿态变化。未收敛时保留原位，不代表目标一定不可达。</p>
+     <p>R / P / Y 为绕固定轴 X、Y、Z 的滚转、俯仰、偏航角，单位为度。平移量以毫米表示。</p>`;
+    }
+    if (tab === "ik") picking(false);
+    selected();
+    updateHistory();
+  }
+  function params(j) {
+    const form = $(".armEditForm"),
+      type = form.elements.kind.value,
+      mode = form.elements.form.value;
+    $(".armParams").innerHTML = `${
+      mode === "xyz"
+        ? triple("原点平移 / mm", "xyz", j.xyz) +
+          triple("原点旋转 / °", "rpy", j.rpy, ["Roll", "Pitch", "Yaw"]) +
+          (type === "F" ? "" : triple("局部运动轴", "axis", j.axis))
+        : `<div class="armInputs">${field("theta", "θ 偏置 / °", j.theta)}${field("d", "d / mm", j.d)}</div>
+   <div class="armInputs">${field("a", "a / mm", j.a)}${field("alpha", "α / °", j.alpha)}</div><p>${mode === "dh" ? "Rz(θ) Tz(d) Tx(a) Rx(α)" : "Tx(a) Rx(α) Rz(θ) Tz(d)"} · ${type === "P" ? "d + q" : type === "R" ? "θ + q" : "固定"}</p>`
+    }
+   ${type !== "F" ? `<div class="armLegend">关节变量 / ${type === "P" ? "mm" : "°"}</div><div class="armInputs">${field("lo", "下限", j.lo)}${field("hi", "上限", j.hi)}${field("q", "初值", j.q)}</div>` : ""}`;
+  }
+
+  function assign(q, record = true) {
+    if (record) remember();
+    model.rows.forEach(
+      (r, i) => (r.q = r.kind === "F" ? 0 : clamp(q[i], r.lo, r.hi)),
+    );
+    move(true);
+    save();
+  }
+  function stop() {
+    if (!playing) return;
+    cancelAnimationFrame(playing);
+    playing = 0;
+    save();
+    if ($(".armPlay")) $(".armPlay").innerHTML = I("Play", 14) + "运动演示";
+  }
+  function play() {
+    if (playing) {
+      stop();
+      return;
+    }
+    remember();
+    const t0 = performance.now(),
+      q = values(model);
+    $(".armPlay").innerHTML = I("Pause", 14) + "暂停";
+    function tick(t) {
+      const s = (t - t0) / 1000;
+      model.rows.forEach((j, i) => {
+        const amp = Math.min((j.hi - j.lo) * 0.19, j.kind === "R" ? 48 : 100);
+        if (j.kind !== "F")
+          j.q = clamp(q[i] + amp * Math.sin(s * (0.55 + 0.13 * i)), j.lo, j.hi);
+      });
+      move(true);
+      playing = requestAnimationFrame(tick);
+    }
+    playing = requestAnimationFrame(tick);
+  }
+  function open(title, html) {
+    stop();
+    picking(false);
+    dlg.innerHTML = `<div class="armLine"><h3>${title}</h3>${btn("close", "", I("X", 18), "", "关闭")}</div>${html}<div role="alert" class="armErr"></div>`;
+    if (!dlg.open) dlg.showModal();
+  }
+  function importDialog() {
+    files = [];
+    open(
+      "导入运动链",
+      `<p>读取本地文件，或直接粘贴数据。导入替换当前模型，可撤销。</p>
+   <label class="armFile">${I("FileUp", 17)} 选择模型和关联网格<input type="file" multiple accept=".xml,.urdf,.csv,.json,.txt,.stl,.obj"></label>
+   <p class="armFiles">URDF / CSV / TXT / JSON · 文件留在本机</p>
+   <select aria-label="数据格式" data-format>${options(
+     [
+       ["dh", "标准 DH 参数表"],
+       ["mdh", "改进 DH 参数表 · Craig"],
+       ["xml", "URDF · XML"],
+       ["matrix", "4 × 4 局部变换"],
+       ["json", "RoboVellum 工程 · JSON"],
+     ],
+     "dh",
+   )}</select>
+   <div class="armFormat"></div>
+   <textarea aria-label="模型数据" spellcheck="false" placeholder="粘贴参数，或点击下方载入示例"></textarea>
+   <div class="armTip"></div><div class="armLine">${btn("example", "载入示例")}${btn("load", "导入并预览", I("Check", 15), "orange")}</div>`,
+    );
+    formatUI();
+  }
+  function formatUI() {
+    const k = $("[data-format]").value,
+      dh = k === "dh" || k === "mdh";
+    $(".armFormat").innerHTML =
+      (dh
+        ? `<p>每行一个关节，逗号、空格或制表符分隔。可追加 type、min、max、q；类型为 R / P / F。带表头时优先按列名识别。θ 和 d 为固定偏置。</p>`
+        : "") +
+      (k === "matrix"
+        ? "<p>按行输入相邻坐标系之间的齐次变换，每四行一组。仅凭矩阵无法判断关节类型，初始设为固定，可在装配中修改。</p>"
+        : "") +
+      (k === "xml"
+        ? "<p>URDF 使用米、弧度。可选基座到任意连杆。支持基本几何体，同时选择引用的同名 STL / OBJ 即可加载网格。无网格时显示参数化运动链。</p>"
+        : "") +
+      (k === "json" ? "<p>导入先前保存的运动链、工具偏移和姿态。</p>" : "") +
+      (dh || k === "matrix"
+        ? `<div class="armInputs">${dh ? '<select aria-label="无表头列序" data-order><option value="theta d a alpha">θ · d · a · α</option><option value="a alpha d theta">a · α · d · θ</option><option value="a alpha theta d">a · α · θ · d</option></select>' : ""}<select aria-label="长度单位" data-length><option value="1">毫米 mm</option><option value="1000">米 m</option></select>${dh ? '<select aria-label="角度单位" data-angle><option value="1">度 °</option><option value="rad">弧度 rad</option></select>' : ""}</div>`
+        : "");
+    $(".armTip").innerHTML = "";
+    $(".armDialog .armErr").textContent = "";
+    tips();
+  }
+  function tips(tip, base) {
+    const area = $(".armDialog textarea"),
+      dest = $(".armTip");
+    if (!area || !dest) return;
+    dest.innerHTML = "";
+    if ($("[data-format]").value !== "xml" || !area.value.trim()) return;
+    try {
+      const robot = readRobot(area.value);
+      tip ??= robot.tips[0];
+      const parents = robot.ancestors(tip);
+      dest.innerHTML = `<div class="armInputs"><label>基座连杆<select data-base>${options(
+        parents.map((t) => [t, t]),
+        base || robot.base,
+      )}</select></label><label>末端连杆<select data-tip>${options(
+        robot.tips.map((t) => [t, t]),
+        tip,
+      )}</select></label></div>`;
+    } catch (e) {
+      dest.textContent = e.message;
+    }
+  }
+  function showError(e) {
+    const el = dlg.open ? $(".armDialog .armErr") : $(".armEditForm .armErr");
+    if (el) {
+      el.textContent = e.message;
+      el.scrollIntoView({ block: "nearest" });
+    } else note(e.message);
+  }
+  async function load() {
+    const fmt = $("[data-format]").value,
+      text = $(".armDialog textarea").value.trim();
+    if (!text) throw Error("请先选择文件或粘贴数据。");
+    const mm = Number($("[data-length]")?.value || 1);
+    let next,
+      vis = null,
+      notes = [];
+    if (fmt === "xml") {
+      const data = readRobot(text).select(
+        $("[data-tip]")?.value,
+        $("[data-base]")?.value,
+      );
+      next = data.model;
+      notes = data.notes;
+      if (data.shapes.some((l) => l.length)) {
+        const { map, missing } = await (
+          await sceneModule
+        ).readMeshes(files, data.shapes);
+        if (missing.length)
+          notes.push(
+            "网格缺失或不支持：" +
+              missing.slice(0, 3).join("、") +
+              "。已切到运动链。",
+          );
+        else {
+          vis = { shapes: data.shapes, map };
+          if (data.shapes.some((l) => !l.length))
+            notes.push("部分连杆没有外观，可关闭原始外观查看运动链。");
+        }
+      } else notes.push("无 visual，显示参数化运动链。");
+    } else if (fmt === "json") next = parseProject(text);
+    else if (fmt === "matrix") next = parseMatrices(text, mm);
+    else
+      next = parseDH(text, {
+        form: fmt,
+        mm,
+        deg: $("[data-angle]").value === "rad" ? 1 / rad : 1,
+        order: $("[data-order]").value.split(" "),
+      });
+    if (!alive || !dlg.open) return;
+    replace(next, vis);
+    dlg.close();
+    note(
+      ["已导入 " + next.rows.length + " 个关节。", ...notes].join(" "),
+      7200,
+    );
+  }
+  function exportsUI() {
+    open(
+      "导出",
+      `<div class="armDownloads">
+    ${btn("json", "工程 JSON · 运动链、姿态及工具偏移", I("FileJson", 17))}
+    ${btn("urdf", "URDF · 运动学骨架", I("Box", 17))}
+    ${btn("dhcsv", "DH 表 CSV · 毫米、度", I("Grid2X2", 17))}
+    ${btn("cloudCSV", "工作空间 CSV · XYZ 与各关节值", I("Waypoints", 17))}
+    </div><p>JSON 不嵌入外部网格。URDF 使用米和弧度，按零位导出，不含动力学与碰撞属性。DH 表仅包含同约定的关节，不含工具偏移。</p>`,
+    );
+  }
+  listen(root, "submit", (e) => {
+    e.preventDefault();
+    const d = new FormData(e.target);
+    try {
+      if (e.target.matches(".armSolve")) {
+        picking(false);
+        const target = read3(d, "goal");
+        if (target.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7))
+          throw Error("请检查目标数值。");
+        ikTarget = target;
+        scene?.goal(target);
+        const result = inverse(model, target);
+        const ok = result.error <= 0.1;
+        if (ok) {
+          assign(result.q);
+          scene?.fit(undefined, false);
+        }
+        ikResult =
+          (ok ? "已到达" : "未收敛 · 保留原位") +
+          "，求解残差 " +
+          result.error.toFixed(3) +
+          " mm";
+        $(".armSolveInfo").textContent = ikResult;
+        return;
+      }
+      const next = structuredClone(model);
+      if (e.target.matches(".armTCP")) next.tcp = read3(d, "tcp");
+      else {
+        const row = next.rows[index];
+        row.name = d.get("name").trim() || "J" + (index + 1);
+        row.form = d.get("form");
+        row.kind = d.get("kind");
+        for (const k of ["xyz", "rpy", "axis"])
+          if (d.has(k + "0")) row[k] = read3(d, k);
+        for (const k of ["theta", "d", "a", "alpha", "lo", "hi", "q"])
+          if (d.has(k)) row[k] = Number(d.get(k));
+        if (row.kind !== "F" && (row.q < row.lo || row.q > row.hi))
+          throw Error("初值必须在关节限位内。");
+      }
+      edit(next, index);
+      note("已应用 · 工作空间重新采样", 2000);
+    } catch (err) {
+      showError(err);
+    }
+  });
+  listen(root, "input", (e) => {
+    const el = e.target,
+      ds = el.dataset;
+    if (ds.q !== undefined) {
+      const k = Number(ds.q),
+        j = model.rows[k];
+      if (!Number.isFinite(el.valueAsNumber)) return;
+      stop();
+      if (!snapshot || changing !== el) {
+        snapshot = state();
+        changing = el;
+      }
+      index = k;
+      j.q = clamp(el.valueAsNumber, j.lo, j.hi);
+      for (const x of all('[data-q="' + k + '"]'))
+        if (x !== el) x.value = fmt(j.q, 4);
+      selected();
+      move();
+    } else if ("opacity" in ds) {
+      flags.opacity = Number(el.value);
+      selected();
+    } else if ("plane" in ds) {
+      section.z = Number(el.value);
+      $('[name="z"]').value = fmt(section.z, 3);
+      showCloud();
+    } else if (el.closest(".armSolve")) {
+      const t = read3(new FormData(el.form), "goal");
+      if (t.every(Number.isFinite)) {
+        ikTarget = t;
+        scene?.goal(t);
+      }
+      $(".armSolveInfo").textContent = "";
+      ikResult = "";
+    } else if (el.matches(".armDialog textarea")) tips();
+  });
+  listen(root, "change", async (e) => {
+    const el = e.target,
+      ds = el.dataset;
+    try {
+      if (el === chooser && el.value !== "user") replace(preset(el.value));
+      else if ("q" in ds) {
+        const j = model.rows[+ds.q];
+        el.value = fmt(j.q, 4);
+        if (snapshot) remember(snapshot);
+        snapshot = null;
+        changing = null;
+        save();
+      } else if ("joint" in ds) choose(+el.value);
+      else if (el.matches(".armEditForm select")) {
+        const j = { ...model.rows[index] },
+          kind = $('[name="kind"]').value;
+        const fields = new FormData(el.form);
+        for (const k of ["xyz", "rpy", "axis"])
+          if (fields.has(k + "0")) j[k] = read3(fields, k);
+        for (const k of ["theta", "d", "a", "alpha", "lo", "hi", "q"])
+          if (fields.has(k)) j[k] = Number(fields.get(k));
+        if (el.name === "kind" && kind !== j.kind) {
+          const d = joint("", kind);
+          j.hi = d.hi;
+          j.lo = d.lo;
+          j.q = d.q;
+        }
+        params(j);
+      } else if (el.id === "pointQty") {
+        points = Number(el.value);
+        section = null;
+        flags.cloud = true;
+        resample();
+        panel();
+      } else if ("slice" in ds) {
+        section = el.checked
+          ? {
+              z: (sample.min[2] + sample.max[2]) / 2,
+              width: reach(model) * 0.07,
+            }
+          : null;
+        panel(false);
+        showCloud();
+      } else if (el.name === "z" || el.name === "width") {
+        if (el.validity.valid) {
+          section[el.name] = Number(el.value);
+          $("[data-plane]").value = section.z;
+          showCloud();
+        }
+      } else if ("tip" in ds) tips(el.value, $("[data-base]")?.value);
+      else if ("format" in ds) formatUI();
+      else if (el.type === "file") {
+        files = [...el.files];
+        const file = files.find((f) =>
+          /\.(urdf|xml|csv|json|txt)$/i.test(f.name),
+        );
+        if (!file || file.size > 4e6)
+          throw Error(
+            "请选择一份 URDF、XML、CSV、TXT 或 JSON 文件（小于 4 MB）。",
+          );
+        const text = await file.text();
+        if (!alive || !dlg.open) return;
+        $(".armFiles").textContent =
+          file.name + " · 共 " + files.length + " 个文件";
+        const f = $("[data-format]");
+        f.value = text.trim().startsWith("<")
+          ? "xml"
+          : text.trim().startsWith("{")
+            ? "json"
+            : file.name.toLowerCase().includes("mdh")
+              ? "mdh"
+              : ["matrix", "mdh"].includes(f.value)
+                ? f.value
+                : "dh";
+        $(".armDialog textarea").value = text;
+        formatUI();
+      }
+    } catch (err) {
+      showError(err);
+    }
+  });
+  listen(root, "click", async (e) => {
+    const hit = e.target.closest("button");
+    if (!hit) return;
+    if (hit.dataset.index !== undefined) {
+      choose(+hit.dataset.index);
+      return;
+    }
+    if (!hit.dataset.act) return;
+    e.preventDefault();
+    const [action, k] = hit.dataset.act.split(":");
+    try {
+      if (action === "tab") switchTab(k);
+      if (action === "edit") {
+        index = +k;
+        switchTab("build");
+      }
+      if (action === "select") choose(+k);
+      if (action === "flag") {
+        flags[k] = !flags[k];
+        selected();
+        if (k === "visual") scene?.fit(undefined, tab === "space");
+        if (k === "cloud") {
+          $(".armPointCount").hidden = !flags.cloud;
+          if (flags.cloud) scene?.fit(undefined, true);
+          else scene?.fit(undefined, false);
+        }
+      }
+      if (action === "view") {
+        for (const b of all(".armViews button"))
+          b.classList.toggle("on", b === hit);
+        scene?.fit(k);
+      }
+      if (action === "fit") scene?.fit(undefined, tab === "space");
+      if (action === "play") play();
+      if (action === "reset") {
+        stop();
+        assign(model.rows.map(() => 0));
+        ikResult = "";
+        if (model.rows.some((r) => r.q !== 0))
+          note("部分关节的限位不含零，已停在最近的限位。");
+        if (tab === "ik") {
+          ikTarget = position(pose).toArray();
+          scene?.goal(ikTarget);
+        }
+        panel();
+        scene?.fit(undefined, tab === "space");
+      }
+      if (action === "undo") historyStep(back, ahead);
+      if (action === "redo") historyStep(ahead, back);
+      if (["add", "up", "down", "drop"].includes(action)) {
+        const next = structuredClone(model),
+          a = next.rows;
+        let i = index;
+        if (action === "add") {
+          if (a.length >= limit) throw Error("最多可装配 24 个关节。");
+          i = a.length;
+          const r = joint("关节 " + (a.length + 1), "R", "dh");
+          r.a = 180;
+          a.splice(i, 0, r);
+        } else if (action === "drop") a.splice(i, 1);
+        else {
+          i = index + (action === "up" ? -1 : 1);
+          if (!a[i]) return;
+          [a[i], a[index]] = [a[index], a[i]];
+        }
+        edit(next, i);
+      }
+      if (action === "pick") {
+        if (!scene) throw Error("需要 WebGL 视图。");
+        if (!$(".armSolve").reportValidity()) return;
+        picking(!hit.classList.contains("on"));
+      }
+      if (action === "here") {
+        ikTarget = position(pose).toArray();
+        ikResult = "";
+        scene?.goal(ikTarget);
+        panel();
+      }
+      if (action === "matrix") switchTab("ik");
+      if (action === "import") importDialog();
+      if (action === "export") exportsUI();
+      if (action === "close") dlg.close();
+      if (action === "example") {
+        const f = $("[data-format]").value;
+        $(".armDialog textarea").value =
+          f === "xml"
+            ? xmlExample
+            : f === "json"
+              ? project(preset())
+              : f === "matrix"
+                ? matrixExample
+                : codeExample;
+        files = [];
+        $(".armFiles").textContent = "内置示例";
+        formatUI();
+      }
+      if (action === "load") {
+        hit.disabled = true;
+        try {
+          await load();
+        } finally {
+          hit.disabled = false;
+        }
+      }
+      if (action === "json") download("RoboVellum.json", project(model));
+      if (action === "urdf") download("robot.urdf", urdf(model));
+      if (action === "dhcsv")
+        download(model.rows[0]?.form + "-table.csv", dhCSV(model));
+      if (action === "cloudCSV") {
+        if (!sample) throw Error("请先完成工作空间采样。");
+        download("workspace-mm.csv", exportCloud(sample, model));
+      }
+    } catch (err) {
+      showError(err);
+    }
+  });
+  listen(document, "keydown", (e) => {
+    if (e.key === "Escape" && !dlg.open) picking(false);
+  });
+  listen(dlg, "close", () => {
+    files = [];
+    dlg.innerHTML = "";
+  });
+  listen(chooser, "click", () => stop());
+  rebuild();
+  updateHistory();
+  sceneModule
+    .then(({ mountScene }) => {
+      if (!alive) return;
+      scene = mountScene(
+        stage,
+        choose,
+        (i) => {
+          if (!sample) return;
+          stop();
+          assign(sample.pose(i));
+          ikResult = "";
+          if (tab === "ik") {
+            ikTarget = position(pose).toArray();
+            scene.goal(ikTarget);
+            panel();
+          } else if (tab === "build") panel(false);
+          note("已回放样本 #" + (i + 1), 1800);
+        },
+        (xy) => {
+          if (!xy) {
+            note("当前视角平行于选点平面，请转至俯视。");
+            return;
+          }
+          picking(false);
+          ikTarget = [...xy.map((v) => fmt(v)), ikTarget[2]];
+          ikResult = "";
+          scene.goal(ikTarget);
+          panel(false);
+        },
+      );
+      scene.build(model, visuals);
+      scene.move(trace, pose);
+      if (tab === "ik") scene.goal(ikTarget);
+      selected();
+      showCloud();
+      scene.fit("iso", tab === "space");
+      stage.classList.add("ready");
+    })
+    .catch((e) => {
+      if (alive) {
+        console.warn(e);
+        note(
+          "无法打开 WebGL 视图，请检查硬件加速。仍可计算位姿与导出数据。",
+          0,
+        );
+      }
+    });
+  return () => {
+    alive = false;
+    ctrl.abort();
+    stop();
+    clearTimeout(timer);
+    cancelAnimationFrame(job);
+    scene?.destroy();
+  };
+}

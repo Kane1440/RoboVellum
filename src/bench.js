@@ -91,7 +91,7 @@ export function workbench(I, brand, repoLink) {
   const tool = (cmd, icon, label) =>
     `<button data-op="${cmd}" title="${label}" aria-label="${label}">${I(icon, 19)}<span>${label}</span></button>`;
   return `<div class="benchTop">${brand}${repoLink}<div class="modelID">RV-06 <i></i> 六轴机械臂</div>
- <div class="benchMenu"><a href="#/robots/six">六轴调试</a>
+ <div class="benchMenu"><a href="#/bench">三维工作台</a>
  <button data-cmd="search" class="searchBtn" title="搜索知识点" aria-label="搜索知识点">${I("Search", 19)}</button>
  <button data-cmd="contents" title="知识目录" aria-label="知识目录">${I("Menu", 20)}</button></div></div>
  <div class="scene"><div class="deskBg"></div><canvas class="viewport" tabindex="0" aria-label="机械臂三维视图，可拖动旋转、滚轮缩放，点选部件查看剖面"></canvas>

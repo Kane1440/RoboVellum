@@ -18,12 +18,14 @@ import {
 import { createRequire } from "node:module";
 const lucide = createRequire(import.meta.url)("lucide");
 const icons =
-  "Tag Mouse Orbit Rotate3d Crosshair Scan Terminal Cog Cpu Activity ScanLine BrainCircuit Copy Download Search Bookmark ArrowUpRight ArrowRight ArrowLeft ChevronRight ChevronLeft ChevronDown X Play Pause RotateCcw Expand Boxes Menu Check Home Layers BookOpen Route Grid2X2 Rows3 Plus Minus Box FlaskConical Map Network Target Lightbulb Link RefreshCw ListFilter SlidersHorizontal CircleCheck Share2 Maximize Minimize MousePointer2 Move3d Command Compass Star Eye".split(
+  "Tag Mouse Orbit Rotate3d Crosshair Scan Terminal Cog Cpu Activity ScanLine BrainCircuit Copy Download Search Bookmark ArrowUpRight ArrowRight ArrowLeft ChevronRight ChevronLeft ChevronDown X Play Pause RotateCcw Expand Boxes Menu Check Home Layers BookOpen Route Grid2X2 Rows3 Plus Minus Box FlaskConical Map Network Target Lightbulb Link RefreshCw ListFilter SlidersHorizontal CircleCheck Share2 Maximize Minimize MousePointer2 Move3d Command Compass Star Eye Undo2 Redo2 FileUp FileDown Axis3d Waypoints Settings2 Tags Trash2 ChevronUp Wrench FileJson".split(
     " ",
   );
 const dir = "docs/assets/";
+const loader = { ".urdf": "text", ".csv": "text" };
 for (let f of await readdir(dir)) if (f.endsWith(".js")) await unlink(dir + f);
 await build({
+  loader,
   entryPoints: { site: "src/app.js" },
   format: "esm",
   splitting: true,
@@ -36,7 +38,11 @@ await build({
     ICONS: JSON.stringify(Object.fromEntries(icons.map((i) => [i, lucide[i]]))),
   },
 });
-await copyFile("src/style.css", dir + "site.css");
+const stylesheet =
+  (await readFile("src/style.css", "utf8")) +
+  "\n" +
+  (await readFile("src/arm/style.css", "utf8"));
+await writeFile(dir + "site.css", stylesheet);
 
 // Pages caches static assets. Change their URLs only when the bundles change.
 const indexPath = "docs/index.html";
@@ -114,6 +120,7 @@ if (process.argv.includes("--offline")) {
     Array.from({ length: 8 }, (_, i) => data("part" + i + ".webp")),
   );
   const js = await build({
+    loader,
     entryPoints: ["src/app.js"],
     format: "iife",
     bundle: true,
@@ -127,7 +134,7 @@ if (process.argv.includes("--offline")) {
     },
   });
   let source = js.outputFiles[0].text,
-    css = await readFile("src/style.css", "utf8");
+    css = stylesheet;
   for (const file of ["arm.webp", "cn.woff2", "ibm.woff2", "manrope.woff2"])
     css = css.replace("url(" + file + ")", "url(" + (await data(file)) + ")");
   for (const file of [

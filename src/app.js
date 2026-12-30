@@ -540,6 +540,22 @@ function resetSwitch() {
     ),
   );
 }
+function mountArm() {
+  let active = true, cleanup;
+  import("./arm/workspace.js").then(({ layout, mount }) => {
+    if (!active) return;
+    root.innerHTML = layout(I, brand, repoLink);
+    cleanup = mount(root, I);
+  }).catch((err) => {
+    console.warn(err);
+    if (active) root.innerHTML = '<div class="armHead"><a href="#/paths">返回技术栈总览</a>工作台加载失败，请刷新重试。</div>';
+  });
+  return () => {
+    active = false;
+    cleanup?.();
+  };
+}
+
 function route() {
   // Keep shared links working after retiring the introductory track.
   if (!location.hash || /^#\/(?:path\/start\/?)?$/.test(location.hash)) {
@@ -571,9 +587,9 @@ function route() {
     page = "技术栈总览";
     html = stackHome(I, done, last);
   } else if (key === "bench") {
-    type = "bench";
-    html = workbench(I, brand, repoLink);
-    page = "工程工作台";
+    type = id ? "bench" : "armLab";
+    html = id ? workbench(I, brand, repoLink) : '<div class="armHead" role="status">正在加载三维工作台…</div>';
+    page = id ? "机械臂部件剖面" : "三维工作台";
   } else if (key === "robots") {
     if (Object.hasOwn(robots, id)) {
       page = robots[id].name;
@@ -643,6 +659,7 @@ function route() {
         active.offsetTop - active.parentElement.clientHeight / 2;
   }
   if (type === "course platform") endPage = runPlatform(root, id, I);
+  if (type === "armLab") endPage = mountArm();
   if (type === "bench") endPage = instrument(root, I);
   if (key === "read") {
     const stop = widget(byId[id]),
@@ -681,7 +698,8 @@ function route() {
   resetSwitch();
   // Group the same lesson across learning paths. Keep case studies distinct.
   let path = key;
-  if (key === "read") path = "read/" + id + (r === "case" ? "/case" : "");
+  if (key === "bench" && id) path = "bench/inspect";
+  else if (key === "read") path = "read/" + id + (r === "case" ? "/case" : "");
   else if (key === "robots" && type === "course platform") path = "robots/" + id;
   else if (["path", "paths", "library", "map"].includes(key) && /^\d+$/.test(id))
     path = key + "/" + id;

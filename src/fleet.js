@@ -88,7 +88,7 @@ export function platformPage(id, I) {
   const [overview, peer, tradeoff] = selection[id];
   const label = id === "six" ? "关节控制" : "模型参数";
   return `<div class="reader"><div class="lessonHead"><a href="#/robots">机器人图鉴</a>${I("ChevronRight", 14)}<b>${bot.name}</b>
- <div>${id === "six" ? `<a href="#/bench">部件剖面　${I("Boxes", 17)}</a>` : `<a href="#/robots">全部平台　${I("Grid2X2", 17)}</a>`}</div></div>
+ <div>${id === "six" ? `<a href="#/bench/inspect">部件剖面　${I("Boxes", 17)}</a>` : `<a href="#/robots">全部平台　${I("Grid2X2", 17)}</a>`}</div></div>
  <div class="rig">${previewHTML(null, I, id)}
  <aside class="partInfo" aria-live="polite" hidden><div></div><button aria-label="关闭部件说明">${I("X", 18)}</button></aside>
  <section class="dial"><div class="dialHead"><b>${label}</b><button data-home>${I("RotateCcw", 15)} 重置</button></div>
