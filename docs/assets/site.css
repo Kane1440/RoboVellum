@@ -6606,3 +6606,475 @@ body:not(.operating) #main.stack {
   border-color: #ff824e;
   color: #ffb596;
 }
+
+.catalog {
+  padding-top: 44px;
+  --aqua: #73dfcf;
+  --sub: #9cacc1;
+  --panel: #141f2c;
+  color-scheme: dark;
+}
+.catalog :where(button, select, input) {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+.catalog :where(select, button, .rcLink, .rcFilters label) {
+  border: 1px solid #304055;
+  background: #15202f;
+  border-radius: 8px;
+  padding: 10px 13px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.catalog select {
+  max-width: 100%;
+}
+.catalog :where(button, .rcLink, .rcBack, .rcFilters label, .rcStars) {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.catalog :is(button, .rcLink, select):hover,
+.rcFilters label:focus-within {
+  border-color: var(--o);
+}
+.catalog button:disabled {
+  opacity: 0.4;
+  cursor: auto;
+}
+.rcHead,
+.rcBar,
+.rcFoot,
+.rcLinks,
+.rcSources article > div,
+.rcPager {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.rcHead,
+.rcFoot {
+  justify-content: space-between;
+}
+.rcHead {
+  margin-bottom: 28px;
+  align-items: flex-end;
+}
+.rcHead h1 {
+  font-size: clamp(34px, 3vw, 48px);
+  line-height: 1.23;
+  letter-spacing: -0.035em;
+  margin: 11px 0 0;
+  overflow-wrap: anywhere;
+}
+.rcHead p,
+.rcInfo p,
+.rcNote,
+.rcSources p {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.8;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.rcHead b {
+  font: 16px var(--mono);
+  color: var(--aqua);
+}
+.rcFilters {
+  display: grid;
+  grid-template-columns: 1.65fr 1.15fr 1fr 0.85fr;
+  gap: 10px;
+  scroll-margin-top: 75px;
+}
+.rcFilters > * {
+  min-width: 0;
+}
+.rcFilters label {
+  cursor: text;
+  color: var(--sub);
+}
+.rcFilters input {
+  background: transparent;
+  border: 0;
+  outline: 0;
+  flex: 1;
+}
+.rcFilters input::placeholder {
+  color: #95a7bb;
+}
+.rcBar {
+  margin: 16px 0 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.rcToggle {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.rcToggle input {
+  accent-color: var(--o);
+  margin: 0;
+}
+.rcBar select {
+  background: #111923;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.rcBar button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o);
+  font-size: 13px;
+}
+.catalog [hidden] {
+  display: none;
+}
+.rcNote {
+  font-size: 12px;
+  margin: 0 0 15px;
+}
+.rcGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr));
+  gap: 17px;
+}
+.rcGrid h2 {
+  grid-column: 1/-1;
+  margin: 20px 0 0;
+}
+.catalog h2 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.rcGrid h2 small {
+  font: 14px var(--mono);
+  color: var(--aqua);
+}
+.rcCard,
+.rcStage,
+.rcInfo {
+  border: 1px solid #293848;
+  border-radius: 13px;
+  background: var(--panel);
+  overflow: hidden;
+  min-width: 0;
+}
+.rcCard {
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.18s;
+}
+.rcCard:hover {
+  border-color: #ff844c;
+}
+.rcName {
+  padding: 15px 17px 12px;
+  position: relative;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.rcName span {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+  padding-right: 21px;
+}
+.rcName b {
+  font-size: 21px;
+  line-height: 1.27;
+  display: block;
+  margin-top: 5px;
+}
+.rcName svg {
+  position: absolute;
+  right: 15px;
+  top: 16px;
+  color: #718ba5;
+}
+.rcCard:hover .rcName svg {
+  color: var(--o);
+}
+.rcVisual,
+.rcStage {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 56%, #293e52c9, transparent 72%),
+    radial-gradient(#739dc21f 1px, transparent 1px) 0 0/15px 15px,
+    #101925;
+}
+.rcVisual {
+  height: 195px;
+  display: grid;
+  place-items: center;
+}
+.rcVisual :is(img, canvas) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  inset: 0;
+}
+.rcVisual img {
+  visibility: hidden;
+  padding: 9px;
+}
+.rcVisual.loaded img {
+  visibility: visible;
+}
+.rcVisual.loaded :is(canvas, .rcFile) {
+  display: none;
+}
+.rcFile {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  font: 15px var(--mono);
+  color: var(--sub);
+}
+.rcFoot,
+.rcStars {
+  margin: 0 17px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  gap: 6px;
+  font-size: 12px;
+  color: #b2c1d3;
+}
+.rcFoot span + span {
+  font: 11px var(--mono);
+  color: var(--aqua);
+}
+.rcStars {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.rcStars svg {
+  color: #ffc374;
+  flex: none;
+}
+.rcPager {
+  justify-content: center;
+  margin: 35px 0;
+}
+.rcBack,
+.rcLinks,
+.rcSources a,
+.rcInfo p a,
+.rcNote a {
+  color: var(--aqua);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rcBack {
+  margin-bottom: 28px;
+}
+.rcDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(295px, 1fr);
+  gap: 18px;
+}
+.rcStage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.rcStage > .rcVisual {
+  width: 100%;
+  height: 100%;
+  min-height: 290px;
+}
+.rcOrbit {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: contain;
+  max-height: 520px;
+  cursor: grab;
+  touch-action: none;
+}
+.rcOrbit:active {
+  cursor: grabbing;
+}
+.rcCaption {
+  font-size: 12px;
+  text-align: center;
+  color: var(--sub);
+  padding: 6px 0 16px;
+}
+.rcControls {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 16px 22px;
+}
+.rcControls input {
+  accent-color: var(--o);
+  width: 100%;
+}
+.rcControls button {
+  justify-self: end;
+}
+.rcControls output {
+  font: 14px var(--mono);
+  color: var(--aqua);
+}
+.rcInfo {
+  padding: 23px;
+}
+.rcInfo .rcVisual {
+  height: 170px;
+  margin: -23px -23px 19px;
+}
+.rcStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin: 18px 0;
+}
+.rcStats div {
+  font-size: 12px;
+  color: var(--sub);
+}
+.rcStats b {
+  display: block;
+  color: var(--aqua);
+  font: 23px var(--mono);
+  margin-bottom: 4px;
+}
+.rcInfo p {
+  font-size: 12px;
+}
+.rcInfo .rcLink {
+  background: #ff793e;
+  border-color: transparent;
+  color: #101822;
+  justify-content: center;
+  margin-top: 18px;
+  width: 100%;
+  font-weight: 700;
+}
+.rcInfo .rcLink:hover {
+  background: #ff925e;
+}
+.rcSources {
+  margin: 35px 0;
+}
+.rcSources article {
+  margin-top: 17px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rcSources article p {
+  margin: 5px 0;
+}
+.rcSources article p a {
+  color: var(--ink);
+  font: 14px var(--mono);
+}
+.rcSources article small,
+.rcSources article span {
+  color: var(--sub);
+}
+.rcSources article strong {
+  font: 14px var(--mono);
+  color: var(--o);
+}
+.rcSources a:hover,
+.rcLinks a:hover,
+.rcBack:hover {
+  color: var(--o);
+}
+@media (max-width: 1150px) {
+  .rcFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rcDetail {
+    grid-template-columns: 1fr;
+  }
+  .rcGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 202px), 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .catalog {
+    padding-top: 24px;
+  }
+  .rcHead {
+    margin-bottom: 18px;
+  }
+  .rcHead p {
+    font-size: 12px;
+  }
+  .rcHead b {
+    font-size: 13px;
+  }
+  .rcGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rcVisual {
+    height: 130px;
+  }
+  .rcName {
+    padding: 10px;
+  }
+  .rcName b {
+    font-size: 16px;
+  }
+  .rcName svg {
+    display: none;
+  }
+  .rcFoot,
+  .rcStars {
+    margin: 0 10px;
+  }
+  .rcName span {
+    padding: 0;
+    font-size: 11px;
+  }
+  .rcBar,
+  .rcPager {
+    gap: 7px;
+  }
+  .catalog :where(select, button, .rcLink, .rcFilters label) {
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+  .rcFilters label {
+    gap: 5px;
+    grid-column: 1/-1;
+  }
+  .rcFilters {
+    grid-template-columns: 1.24fr 1fr 0.88fr;
+    gap: 6px;
+  }
+  .rcBar button {
+    padding: 0;
+  }
+  .rcBar select {
+    max-width: 106px;
+  }
+  .rcBar {
+    font-size: 11px;
+  }
+  .rcControls {
+    padding: 12px;
+  }
+  .rcSources article > div {
+    gap: 7px;
+  }
+}
